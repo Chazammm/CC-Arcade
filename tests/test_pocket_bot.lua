@@ -82,6 +82,9 @@ local cards = require("src.cards")
 local function zoneText(z)
     return rows[z.y1]:sub(z.x1, z.x2)
 end
+local function battleHint()
+    return (rows[2] .. " " .. rows[3]):gsub("%s+", " ")
+end
 local function noTildes()
     assert(not screenHas("~"), "Pocket GUI contains a truncated label")
 end
@@ -153,11 +156,16 @@ local function checkLabels(width, height)
         local function checkHand()
             local active, evolved = Game.getActiveCardForPlayer(game, 1, card.id)
             local cost = Game.getCardPlayCost(game, 1, card.id)
+            player.selectedSlot = 1
             render.draw(screen, game)
             local label = zoneText(layout.cards[1])
             assert(label:find(active.name, 1, true) and label:find(("%gE"):format(cost), 1, true), label)
             assert(not label:find("[EVO]", 1, true), label)
             if evolved then assert(label:find("*", 1, true), label) end
+            assert(battleHint():find(active.name .. " > tap arena", 1, true), battleHint())
+            player.selectedSlot, player.queue[1] = nil, card.id
+            render.draw(screen, game)
+            assert(battleHint():find("Next: " .. active.name, 1, true), battleHint())
             noTildes()
         end
         checkHand()
@@ -172,8 +180,48 @@ local function checkLabels(width, height)
     local hint = (rows[2] .. " " .. rows[3]):gsub("%s+", " ")
     assert(hint:find(player.feedback, 1, true), hint)
 end
+local function checkTowerAim(width, height)
+    w, h = width, height
+    local layout = render.layoutFor(screen)
+    local rect = layout.arena
+    local field = require("config").ARENA
+    for _, spellId in ipairs({"arrows", "falling_anvil"}) do
+        local game = Game.new()
+        Game.setGameMode(game, "bot", 1)
+        Game.startCountdown(game)
+        for _ = 1, 30 do Game.update(game, 0.1) end
+        local player = game.players[1]
+        local spell = cards.get(spellId).spell
+        local function cast(x, y)
+            player.hand[1], player.emeralds = spellId, 10
+            Game.handleTouch(game, 1, layout.cards[1].x1, layout.cards[1].y1, layout)
+            Game.handleTouch(game, 1, x, y, layout)
+            assert(player.selectedSlot == nil and player.emeralds == 10 - cards.get(spellId).cost, "Spell was not played")
+            for _ = 1, math.ceil((spell.delay or 0) * 10) do Game.update(game, 0.1) end
+        end
+        cast(math.floor((rect.x1 + rect.x2) / 2), math.floor((rect.y1 + rect.y2) / 2))
+        local tested = 0
+        for _, tower in ipairs(game.entitiesByOwner[2]) do
+            assert(tower.hp == tower.maxHp, "Off-target cast hit a tower")
+            local sx = rect.x1 + math.floor(tower.x / field.width * (rect.x2 - rect.x1 + 1))
+            local sy = rect.y1 + math.floor(tower.y / field.height * (rect.y2 - rect.y1 + 1))
+            cast(sx, sy)
+            local damage = tower.maxHp - tower.hp
+            assert(math.abs(damage - spell.damage * spell.towerMultiplier) < 1e-6,
+                ("%s missed %s at %dx%d"):format(spellId, tower.towerType, w, h))
+            if tower.towerType == "king" and width % 2 == 0 then
+                local previousHp = tower.hp
+                cast(sx - 1, sy)
+                assert(tower.hp < previousHp, "Both centre columns must reach the King Tower")
+            end
+            tested = tested + 1
+        end
+        assert(tested == 3)
+    end
+end
 for _, size in ipairs({{26,20}, {22,14}, {23,17}, {43,20}, {44,20}, {51,23}}) do
     checkLabels(size[1], size[2])
+    checkTowerAim(size[1], size[2])
 end
 w, h = 26, 20
 printError = function(message) error(message, 0) end
@@ -191,14 +239,32 @@ local events = coroutine.create(function()
     coroutine.yield("mouse_click", 2, 1, 3)
     assert(#state.players[1].deck == 0)
     for i = 1, 8 do click(l.collectionCards[i]) end
+    local deck = table.concat(state.players[1].deck, ",")
     click(l.evolutionSlot)
+    click(l.evolutionSlot)
+    assert(not state.players[1].evolutionSelecting and #state.players[1].deck == 8)
+    click(l.evolutionSlot)
+    click(l.collectionCards[1])
+    assert(state.players[1].evolutionSelecting and screenHas("HAS NO EVOLUTION"))
+    click(l.collectionPageButtons.next)
+    click(l.collectionCards[1]) -- Spider has an Evo and is outside this deck.
+    assert(state.players[1].evolutionSelecting and screenHas("ADD CARD TO DECK FIRST"))
+    click(l.collectionPageButtons.prev)
     click(l.collectionCards[3])
-    assert(state.players[1].evolutionCardId == "iron_golem")
+    assert(state.players[1].evolutionCardId == "iron_golem" and table.concat(state.players[1].deck, ",") == deck)
+    attached = false
+    coroutine.yield("peripheral_detach", "back")
     click(l.readyButton)
     assert(state.phase == "countdown")
     for _ = 1, 30 do tick() end
     assert(state.phase == "battle" and screenHas("Zombie"))
+    assert(not requested)
+    attached = true
+    coroutine.yield("peripheral", "back")
     assert(requested and requested.binary)
+    local firstRequest = requested
+    coroutine.yield("peripheral", "back")
+    assert(requested == firstRequest, "Repeated attachment restarted the stream")
     local first, last = requested.headers.Range:match("bytes=(%d+)%-(%d+)")
     coroutine.yield("http_success", requested.url, {
         getResponseCode = function() return 206 end,
@@ -235,6 +301,17 @@ local events = coroutine.create(function()
     coroutine.yield("peripheral", "back")
     coroutine.yield("speaker_audio_empty", "back")
     assert(audio > before)
+
+    local player = state.players[1]
+    player.emeralds = 4 + 2.7 / 2.8
+    click(l.cards[3])
+    assert(screenHas("E 4.9"))
+    coroutine.yield("mouse_click", 1, 8, 15)
+    assert(player.feedback == "NOT ENOUGH EMERALDS" and player.selectedSlot == 3)
+    tick()
+    assert(screenHas("E 5.0"))
+    coroutine.yield("mouse_click", 1, 8, 15)
+    assert(player.hand[3] ~= "iron_golem" and player.selectedSlot == nil)
 
     for _ = 1, 100 do tick() end
     assert(Game.getMatchStats(state, 2).cardsPlayed > 0, "Bot never played a card")

@@ -101,7 +101,7 @@ local function syncBot()
 end
 
 local function syncMusic()
-    if state.phase == "battle" and previousMusicPhase ~= "battle" then
+    if state.phase == "battle" and not music.active and (music.available or previousMusicPhase ~= "battle") then
         if not config.MUSIC or config.MUSIC.enabled ~= false then
             Music.start(music)
         end
@@ -171,6 +171,7 @@ local function refreshHardware()
     music.speaker = hw.musicSpeaker
     music.speakerName = hw.musicSpeakerName
     Music.refreshAvailability(music)
+    syncMusic()
     return true
 end
 

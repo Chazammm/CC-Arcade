@@ -1,3 +1,4 @@
+local arena = require("src.arena")
 local cards = require("src.cards")
 local Game = require("src.game")
 local pixelArena = require("src.pixel_arena")
@@ -33,6 +34,7 @@ function render.layoutFor(screen)
     layout = {
         width = w, height = h, tooSmall = w < CARD_WIDTH or h < MIN_HEIGHT,
         arena = zone(1, 4, w, handTop - 1),
+        spellToWorld = arena.pocketSpellToWorld,
         collectionCards = {}, cards = {}, collectionPageSize = pageSize,
         evolutionSlot = zone(1, h - 3, w),
         randomButton = zone(1, h - 2, half),
@@ -105,7 +107,8 @@ local function drawLobby(b, state, l)
         button(b, l.collectionPageButtons.next, ("Next %d/%d >"):format(page, pages), colors.blue)
     end
     local evo = cards.get(p.evolutionCardId)
-    button(b, l.evolutionSlot, "Evo: " .. (evo and evo.name or "Select"), colors.purple)
+    local evoLabel = p.evolutionSelecting and "Cancel" or (evo and evo.name or "Select")
+    button(b, l.evolutionSlot, "Evo: " .. evoLabel, colors.purple)
     button(b, l.randomButton, "Random deck", colors.cyan, colors.black)
     button(b, l.botDifficultyButton, "Bot: " .. state.botDifficulty, colors.gray)
     button(b, l.readyButton, "Play VS BOT", #p.deck == 8 and colors.green or colors.gray)
@@ -115,26 +118,33 @@ local function drawBattle(b, state, l)
     local p = state.players[1]
     local clock = util.formatTime(state.timeLeft)
     if state.tiebreaker then clock = "TIE" elseif state.overtime then clock = "OT " .. clock end
-    local status = ("%s  %d-%d  E %.1f"):format(clock, p.towersDestroyed, state.players[2].towersDestroyed, p.emeralds)
+    local spendable = p.emeralds + 0.0001 -- Same tolerance as Game.playCardFromSlot.
+    local shownEmeralds = math.floor(spendable * 10) / 10
+    local status = ("%s  %d-%d  E %.1f"):format(clock, p.towersDestroyed, state.players[2].towersDestroyed, shownEmeralds)
     ui.centered(b, 1, status, colors.lime)
-    local selected = p.selectedSlot and cards.get(p.hand[p.selectedSlot])
-    local nextCard = cards.get(p.queue[1])
-    local hint = selected and (selected.name .. " > tap arena") or (nextCard and "Next: " .. nextCard.name)
-    if state.phase == "countdown" then hint = "Starting in " .. math.ceil(state.countdown)
-    elseif state.tiebreaker then hint = "Tiebreaker"
-    elseif p.feedback then hint = p.feedback end
-    message(b, 2, hint)
+    local selected
     for i, z in ipairs(l.cards) do
         local id = p.hand[i]
         local card, evolved = Game.getActiveCardForPlayer(state, 1, id)
         if card then
-            local cost = Game.getCardPlayCost(state, 1, id)
+            local cost = card.cost
             local bg = i == p.selectedSlot and colors.blue or colors.gray
-            local fg = p.emeralds + 0.0001 >= cost and colors.white or colors.lightGray
+            local fg = spendable >= cost and colors.white or colors.lightGray
             local mark = evolved and "*" or (i == p.selectedSlot and ">" or " ")
             cardRow(b, z, card, cost, mark, bg, fg)
+            if i == p.selectedSlot then selected = card end
         end
     end
+    local hint
+    if state.phase == "countdown" then hint = "Starting in " .. math.ceil(state.countdown)
+    elseif state.tiebreaker then hint = "Tiebreaker"
+    elseif p.feedback then hint = p.feedback
+    elseif selected then hint = selected.name .. " > tap arena"
+    else
+        local nextCard = Game.getActiveCardForPlayer(state, 1, p.queue[1])
+        hint = nextCard and "Next: " .. nextCard.name
+    end
+    message(b, 2, hint)
 end
 
 function render.draw(screen, state)
