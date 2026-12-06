@@ -339,6 +339,6 @@ os.pullEventRaw = function()
     assert(event, "Application did not exit")
     return event, a, b, c
 end
-dofile("main.lua")
+assert(loadfile("main.lua"))("royale")
 assert(state.exitRequested and stopped > 0)
 print("Pocket VS BOT entry, deck, placement, audio, resize and result controls passed")

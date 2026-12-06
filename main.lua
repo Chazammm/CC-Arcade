@@ -4,6 +4,11 @@ if fs and fs.exists and fs.exists(".cc_royale_installing") then
     error("CC-Minecraft Royale update incomplete: rerun install.lua before launching", 0)
 end
 
+if pocket and (...) ~= "royale" then
+    require("src.console").run()
+    return
+end
+
 local config = require("config")
 local hardware = require("src.hardware")
 local Game = require("src.game")
@@ -196,9 +201,7 @@ while true do
 
     Music.handleEvent(music, event)
 
-    if name == "terminate" then
-        Music.stop(music, true)
-        hardware.clear(hw)
+    if name == "terminate" or (pocketMode and name == "key" and event[2] == keys.q) then
         break
 
     elseif (pocketMode and name == "mouse_click" and event[2] == 1)
@@ -211,14 +214,17 @@ while true do
         if playerId then
             local ok, layout = pcall(render.layoutFor, hw.monitors[playerId])
             if ok then
-                Game.handleTouch(state, playerId, x, y, layout)
+                if pocketMode and not layout.tooSmall and state.phase ~= "result"
+                    and y == 1 and x >= 1 and x <= layout.menuWidth then
+                    state.exitRequested = true
+                else
+                    Game.handleTouch(state, playerId, x, y, layout)
+                end
             else
                 -- A queued touch may outlive the peripheral that emitted it.
                 reportRenderError(layout)
             end
             if state.exitRequested then
-                Music.stop(music, true)
-                hardware.clear(hw)
                 break
             end
             syncBot()
@@ -293,3 +299,7 @@ while true do
         if liveArena or uiChanged then redraw() end
     end
 end
+
+if os.cancelTimer then os.cancelTimer(tickTimer) end
+Music.stop(music, true)
+hardware.clear(hw)

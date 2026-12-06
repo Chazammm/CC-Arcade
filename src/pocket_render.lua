@@ -33,6 +33,7 @@ function render.layoutFor(screen)
     local pageSize = math.min(#cards.list, math.max(1, pagerY - 4) * columns)
     layout = {
         width = w, height = h, tooSmall = w < CARD_WIDTH or h < MIN_HEIGHT,
+        menuWidth = 4,
         arena = zone(1, 4, w, handTop - 1),
         spellToWorld = arena.pocketSpellToWorld,
         collectionCards = {}, cards = {}, collectionPageSize = pageSize,
@@ -88,7 +89,8 @@ local function drawLobby(b, state, l)
     local p = state.players[1]
     local selected = {}
     for _, id in ipairs(p.deck) do selected[id] = true end
-    ui.centered(b, 1, "VS BOT  |  Deck " .. #p.deck .. "/8", colors.white)
+    ui.writeText(b, 1, 1, "Menu", colors.white, colors.gray)
+    ui.writeText(b, 7, 1, "VS BOT  Deck " .. #p.deck .. "/8", colors.white)
     local prompt = p.feedback or (p.evolutionSelecting and "Pick an Evo from your deck" or "Tap cards to build a deck")
     message(b, 2, prompt)
     local page, pages, offset = cards.collectionPage(p.collectionPage, l.collectionPageSize)
@@ -117,11 +119,12 @@ end
 local function drawBattle(b, state, l)
     local p = state.players[1]
     local clock = util.formatTime(state.timeLeft)
-    if state.tiebreaker then clock = "TIE" elseif state.overtime then clock = "OT " .. clock end
+    if state.tiebreaker then clock = "TIE" elseif state.overtime then clock = "OT" .. clock end
     local spendable = p.emeralds + 0.0001 -- Same tolerance as Game.playCardFromSlot.
     local shownEmeralds = math.floor(spendable * 10) / 10
-    local status = ("%s  %d-%d  E %.1f"):format(clock, p.towersDestroyed, state.players[2].towersDestroyed, shownEmeralds)
-    ui.centered(b, 1, status, colors.lime)
+    local status = ("%s %d-%d E %.1f"):format(clock, p.towersDestroyed, state.players[2].towersDestroyed, shownEmeralds)
+    ui.writeText(b, 1, 1, "Menu", colors.white, colors.gray)
+    ui.writeText(b, b.width - #status + 1, 1, status, colors.lime)
     local selected
     for i, z in ipairs(l.cards) do
         local id = p.hand[i]
@@ -174,7 +177,7 @@ function render.draw(screen, state)
         ui.centered(b, 7, ("Towers  %d - %d"):format(state.players[1].towersDestroyed, state.players[2].towersDestroyed), colors.white)
         button(b, l.resultButtons.rematch, "Rematch", colors.green)
         button(b, l.resultButtons.deck, "Edit deck", colors.blue)
-        button(b, l.resultButtons.exit, "Exit", colors.gray)
+        button(b, l.resultButtons.exit, "Arcade menu", colors.gray)
     end
     ui.flush(b, screen)
 end

@@ -1,17 +1,27 @@
-# CC-Minecraft Royale
+# CC-Arcade
 
-A Clash-Royale-inspired 1v1 arena game for CC:Tweaked / ATM10, designed for two synchronized Advanced Monitor walls.
+CC-Arcade turns an Advanced Noisy Pocket Computer into a touchscreen game console. On boot, tap **CC-Royale**, **Minesweeper** or **Naga Snake**. The two-monitor arena computer starts CC-Royale directly.
 
-## Pocket VS BOT
+![CC-Arcade menu, block Minesweeper and Naga Snake on the 26×20 Pocket terminal](docs/arcade-preview.png)
 
-On an **Advanced Noisy Pocket Computer**, open its terminal and run these two commands in order. The installer needs HTTP access to GitHub. This branch uses the built-in colour screen for player one and the speaker upgrade on the back for sound effects and streamed battle music.
+## Install on the Pocket
 
-```lua
+Run these two commands in order. The installer needs HTTP access to GitHub. Launching `main` or rebooting a Pocket with the managed startup opens the arcade. `main royale` opens CC-Royale directly.
+
+```text
 wget run https://raw.githubusercontent.com/Chazammm/CC-Minecraft-Royale/pocket-vs-bot/install.lua
 main
 ```
 
-Tap eight cards or choose **Random deck**. A purple `[EVO]` after a card name means it has an Evolution. Tap **Evo** to equip one of those cards from your deck, choose the bot difficulty, then tap **Play VS BOT**. In battle, tap one of the four hand cards and then a legal position on the field. After the match you can rematch, edit your deck or exit. On a standard 26×20 Pocket screen the collection and hand use full-width rows with complete card names and Emerald costs. The layout supports screens down to 22×14 and shows two columns from 44 characters wide.
+| Game | How to play |
+| --- | --- |
+| **CC-Royale** | Choose eight cards and tap **Play VS BOT**. A purple `[EVO]` identifies cards with an Evolution. **Evo** equips one from your deck. Tap a hand card, then its destination. **Menu** leaves the match. The rear speaker plays sound effects and streamed music. |
+| **Minesweeper** | Clear the 54 safe blocks in an 8×8 field containing ten TNT blocks. Tap **Dig mode** to switch to flags. Right-click also toggles a flag. The first dig opens a safe area. Numbers count all eight neighbouring positions. |
+| **Naga Snake** | Guide the Twilight Forest Naga through the mossy courtyard to eat red apples. Use the bottom arrows or keyboard arrow keys. Each apple grows the serpent and speeds it up. Hitting a wall or your body ends the round. Fill the courtyard to win. |
+
+Tap **Menu** or press **Q** to return to the launcher. **Exit to shell** closes it. The Pocket layout supports 22×14 and larger. Both new games use original Lua rules and original pixel art.
+
+For the verified ATM10 8.6 package versions, reusable Lua library and notes on writing the next game, see the [ComputerCraft game development guide](docs/ARCADE_DEVELOPMENT.md).
 
 ## Arena computer hardware
 
