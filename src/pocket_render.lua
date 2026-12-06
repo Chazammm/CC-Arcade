@@ -58,12 +58,21 @@ local function button(b, z, text, bg, fg)
     ui.writeText(b, x, z.y1, text, fg or colors.white, bg)
 end
 
-local function cardRow(b, z, card, cost, mark, bg, fg)
+local function cardRow(b, z, card, cost, mark, bg, fg, tag)
+    local price = ("%gE"):format(cost)
+    local priceX = z.x2 - #price + 1
+    local nameX = z.x1 + 2
+    local tagX
+    if tag then
+        -- Tight rows can drop the padding after the mark and before the tag.
+        tagX = math.min(nameX + #card.name + 1, priceX - #tag - 1)
+        nameX = math.max(z.x1 + 1, math.min(nameX, tagX - #card.name - 1))
+    end
     ui.fill(b, z.x1, z.y1, z.x2, z.y2, bg)
     ui.writeText(b, z.x1, z.y1, mark, colors.white, bg)
-    ui.writeText(b, z.x1 + 2, z.y1, card.name, fg or colors.white, bg)
-    local price = ("%gE"):format(cost)
-    ui.writeText(b, z.x2 - #price + 1, z.y1, price, fg or colors.lime, bg)
+    ui.writeText(b, nameX, z.y1, card.name, fg or colors.white, bg)
+    if tag then ui.writeText(b, tagX, z.y1, tag, colors.purple, colors.black) end
+    ui.writeText(b, priceX, z.y1, price, fg or colors.lime, bg)
 end
 
 local function message(b, y, text)
@@ -87,7 +96,8 @@ local function drawLobby(b, state, l)
             local prefix = selected[card.id] and "+" or " "
             local bg = selected[card.id] and colors.green or colors.gray
             if p.evolutionCardId == card.id then prefix, bg = "*", colors.purple end
-            cardRow(b, z, card, card.cost, prefix, bg)
+            local tag = cards.hasEvolution(card) and "[EVO]" or nil
+            cardRow(b, z, card, card.cost, prefix, bg, nil, tag)
         end
     end
     if l.collectionPageButtons then

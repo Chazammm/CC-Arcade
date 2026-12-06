@@ -6,18 +6,19 @@ colors.toBlit = function(color)
     error("Unknown colour")
 end
 local w, h = 26, 20
-local rows, cursorY = {}, 1
+local rows, foreground, background = {}, {}, {}
+local cursorY = 1
 local screen = {
     getSize = function() return w, h end, isColor = function() return true end,
     setCursorBlink = function() end, setTextColor = function() end,
-    setBackgroundColor = function() end, clear = function() rows = {} end,
+    setBackgroundColor = function() end, clear = function() rows, foreground, background = {}, {}, {} end,
     setCursorPos = function(x, y)
         assert(x == 1 and y >= 1 and y <= h)
         cursorY = y
     end,
     blit = function(chars, fg, bg)
         assert(#chars == w and #fg == w and #bg == w)
-        rows[cursorY] = chars
+        rows[cursorY], foreground[cursorY], background[cursorY] = chars, fg, bg
     end,
 }
 window = { create = function(parent, x, y, width, height)
@@ -84,9 +85,26 @@ end
 local function noTildes()
     assert(not screenHas("~"), "Pocket GUI contains a truncated label")
 end
+local function checkCollectionRow(z, card, mark)
+    local label = zoneText(z)
+    local price = ("%gE"):format(card.cost)
+    assert(label:sub(1, 1) == mark and label:sub(-#price - 1) == " " .. price, label)
+    assert(label:find(card.name, 1, true), ("Missing '%s' at %dx%d"):format(card.name, w, h))
+    local first, last = label:find("[EVO]", 1, true)
+    if cards.hasEvolution(card) then
+        local gap = #label >= #card.name + #price + #"[EVO]" + 3 and " " or ""
+        assert(first and label:find(card.name .. gap .. "[EVO]", 1, true), label)
+        first, last = z.x1 + first - 1, z.x1 + last - 1
+        local purple = colors.toBlit(colors.purple)
+        assert(foreground[z.y1]:sub(first, last) == purple:rep(5), label)
+        assert(not background[z.y1]:sub(first, last):find(purple, 1, true), label)
+    else
+        assert(not first, label)
+    end
+end
 local function checkLabels(width, height)
     w, h = width, height
-    rows = {}
+    screen.clear()
     local game = Game.new()
     Game.setGameMode(game, "bot", 1)
     local player = game.players[1]
@@ -100,12 +118,17 @@ local function checkLabels(width, height)
         end
         local z = layout.collectionCards[slot]
         render.draw(screen, game)
-        assert(zoneText(z):find(card.name, 1, true), ("Missing '%s' at %dx%d"):format(card.name, w, h))
+        checkCollectionRow(z, card, " ")
         noTildes()
         Game.handleTouch(game, 1, z.x2, z.y2, layout)
         assert(player.deck[1] == card.id)
         render.draw(screen, game)
-        assert(zoneText(z):find(card.name, 1, true), "Selection hides the card name")
+        checkCollectionRow(z, card, "+")
+        if cards.hasEvolution(card) then
+            assert(Game.setEvolutionCard(game, 1, card.id))
+            render.draw(screen, game)
+            checkCollectionRow(z, card, "*")
+        end
         noTildes()
         Game.handleTouch(game, 1, z.x1, z.y1, layout)
     end
@@ -133,6 +156,7 @@ local function checkLabels(width, height)
             render.draw(screen, game)
             local label = zoneText(layout.cards[1])
             assert(label:find(active.name, 1, true) and label:find(("%gE"):format(cost), 1, true), label)
+            assert(not label:find("[EVO]", 1, true), label)
             if evolved then assert(label:find("*", 1, true), label) end
             noTildes()
         end

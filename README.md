@@ -11,7 +11,7 @@ wget run https://raw.githubusercontent.com/Chazammm/CC-Minecraft-Royale/pocket-v
 main
 ```
 
-Tap eight cards or choose **Random deck**. Use **Evo** to select an eligible card in the deck, choose the bot difficulty, then tap **Play VS BOT**. In battle, tap one of the four hand cards and then a legal position on the field. After the match you can rematch, edit your deck or exit. On a standard 26×20 Pocket screen the collection and hand use full-width rows with complete card names and Emerald costs. The layout supports screens down to 22×14 and shows two columns from 44 characters wide.
+Tap eight cards or choose **Random deck**. A purple `[EVO]` after a card name means it has an Evolution. Tap **Evo** to equip one of those cards from your deck, choose the bot difficulty, then tap **Play VS BOT**. In battle, tap one of the four hand cards and then a legal position on the field. After the match you can rematch, edit your deck or exit. On a standard 26×20 Pocket screen the collection and hand use full-width rows with complete card names and Emerald costs. The layout supports screens down to 22×14 and shows two columns from 44 characters wide.
 
 ## Arena computer hardware
 
