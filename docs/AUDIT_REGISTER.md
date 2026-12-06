@@ -290,3 +290,9 @@ no combat, movement, balance, renderer or card definition changes were made.
 | --- | --- | --- | --- |
 | OP-006 | OPTIMIZATION P2, Worm bot search | Each of up to 16 candidate points per enemy calls the authoritative burrow validator, which scans the full entity list for six-unit structure clearance. Dense synthetic host scenes show superlinear CPU growth; see repeated scaling evidence in the post-update audit. | Consider a per-decision list of live structure blockers or a bounded spatial query, then prove exact target/score parity. No scoring, legal placement or balance changes made in this audit. |
 | OP-007 | RISK P2, side-paired outcome divergence | The fresh 1000-match schedule has exactly one non-mirroring result among 500 pairs: seed 20261016, pair 281, normal difficulty; P2 wins both orientations (303.2 / 300.6 simulated seconds). Targeted replays reproduce both outcomes. | Root cause not established; outcome divergence alone is not a confirmed balance/engine bug. Preserve both decks in `side_pairs.log`; investigate entity-order/tie/forecast effects before any gameplay change. No rules or stats altered. |
+
+## Advanced Noisy Pocket Computer
+
+| ID | Priority | Scenario | Evidence |
+| --- | --- | --- | --- |
+| POCKET-001 | CONFIRMED P1 for Pocket solo play | The arena entry point requires two external monitors and ignores clicks on the built-in terminal. The Pocket mode needs a compact P1 view, a P2 bot and the speaker upgrade on the back. | tests/test_pocket_bot.lua exercises the public entry loop. Physical ATM10 testing pending. |

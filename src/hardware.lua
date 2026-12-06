@@ -24,7 +24,7 @@ local function getSpeakerNames()
     return names
 end
 
-function hardware.init()
+local function arenaMonitors()
     local monitorNames = {}
 
     if config.MONITOR_NAMES[1] and config.MONITOR_NAMES[2] then
@@ -87,7 +87,24 @@ function hardware.init()
         monitors[playerId] = monitor
     end
 
-    local speakerNames = getSpeakerNames()
+    return monitorNames, monitors
+end
+
+function hardware.init(pocketMode)
+    local monitorNames, monitors, speakerNames
+    if pocketMode then
+        local screen = term.current()
+        if not screen.isColor() then
+            error("Pocket VS BOT needs an Advanced Pocket Computer.")
+        end
+        screen.setCursorBlink(false)
+        monitorNames, monitors = {}, { screen }
+        speakerNames = peripheral.getType("back") == "speaker" and { "back" } or {}
+    else
+        monitorNames, monitors = arenaMonitors()
+        speakerNames = getSpeakerNames()
+    end
+
     local speakers = {}
     for i, name in ipairs(speakerNames) do
         speakers[i] = peripheral.wrap(name)
@@ -100,6 +117,7 @@ function hardware.init()
     local musicSpeaker = speakers[#speakers]
 
     return {
+        pocketMode = pocketMode,
         monitorNames = monitorNames,
         monitors = monitors,
         speakerNames = speakerNames,
@@ -119,6 +137,8 @@ end
 
 function hardware.shouldRefreshForPeripheral(ctx, eventName, peripheralName)
     if not ctx or type(peripheralName) ~= "string" then return false end
+
+    if ctx.pocketMode then return peripheralName == "back" end
 
     if listContains(ctx.monitorNames, peripheralName)
         or listContains(ctx.speakerNames, peripheralName)

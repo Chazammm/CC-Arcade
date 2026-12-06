@@ -2,7 +2,18 @@
 
 A Clash-Royale-inspired 1v1 arena game for CC:Tweaked / ATM10, designed for two synchronized Advanced Monitor walls.
 
-## Current hardware target
+## Pocket VS BOT
+
+On an **Advanced Noisy Pocket Computer**, open its terminal and run these two commands in order. The installer needs HTTP access to GitHub. This branch uses the built-in colour screen for player one and the speaker upgrade on the back for sound effects and streamed battle music.
+
+```lua
+wget run https://raw.githubusercontent.com/Chazammm/CC-Minecraft-Royale/pocket-vs-bot/install.lua
+main
+```
+
+Tap eight cards or choose **Random deck**. Use **Evo** to select an eligible card in the deck, choose the bot difficulty, then tap **Play VS BOT**. In battle, tap one of the four hand cards and then a legal position on the field. After the match you can rematch, edit your deck or exit. The compact layout supports 26×20 terminals and scales down to 22×17.
+
+## Arena computer hardware
 
 - 1 Advanced Computer
 - 2 separate **3x4 Advanced Monitor** walls
@@ -398,7 +409,7 @@ On the arena computer:
 
     wget run https://raw.githubusercontent.com/Chazammm/CC-Minecraft-Royale/main/install.lua
 
-The bootstrap installer resolves `main` once and pins the entire update to that
+The bootstrap installer resolves its distribution branch once and pins the entire update to that
 single immutable commit SHA before downloading managed files. Every downloaded
 Lua file is syntax-checked before the first live write. The installer keeps a
 small recovery marker during the apply phase, preserves unrelated custom

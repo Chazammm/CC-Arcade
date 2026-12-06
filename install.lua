@@ -1,6 +1,6 @@
 local OWNER = "Chazammm"
 local REPO = "CC-Minecraft-Royale"
-local BRANCH = "main"
+local BRANCH = "pocket-vs-bot"
 
 local files = {
   -- Install the recovery-aware startup entry first: even an interruption
@@ -52,6 +52,7 @@ local files = {
   "src/music_manifest.lua",
   "src/ui_buffer.lua",
   "src/render.lua",
+  "src/pocket_render.lua",
   "src/admin_render.lua",
   "src/report_sync.lua",
   "diagnose.lua",
@@ -369,7 +370,7 @@ if preserveCustomStartup then
   print("Custom startup.lua detected - leaving it untouched.")
 end
 
--- Resolve main once, then fetch every file from that immutable commit. A push
+-- Resolve the distribution branch once, then fetch every file from that immutable commit. A push
 -- which happens halfway through an update can therefore never create a mixed
 -- installation assembled from two repository versions.
 local targetSha, shaErr = resolveCommitSha()
