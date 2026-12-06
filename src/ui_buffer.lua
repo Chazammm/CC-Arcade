@@ -48,6 +48,7 @@ function ui.newBuffer(
 
     buffer.width = width
     buffer.height = height
+    buffer.blitRows = nil
 
     for y = 1, height do
         local skipped = skipZone
@@ -147,34 +148,32 @@ function ui.centered(buffer, y, text, fg, bg)
     ui.writeText(buffer, x, y, text, fg, bg)
 end
 
+-- Pixel canvases supply encoded rows. Text screens encode their cell buffers
+-- here. Both paths use the same signature when suppressing terminal writes.
+local function encodeRow(buffer, y)
+    local raw = buffer.blitRows and buffer.blitRows[y]
+    if raw then return raw[1], raw[2], raw[3] end
+
+    local chars = buffer.flushChars[y] or {}
+    local fg = buffer.flushFg[y] or {}
+    local bg = buffer.flushBg[y] or {}
+    buffer.flushChars[y], buffer.flushFg[y], buffer.flushBg[y] = chars, fg, bg
+    for x = 1, buffer.width do
+        chars[x] = buffer.chars[y][x]
+        fg[x] = colors.toBlit(buffer.fg[y][x])
+        bg[x] = colors.toBlit(buffer.bg[y][x])
+    end
+    return table.concat(chars), table.concat(fg), table.concat(bg)
+end
+
 function ui.flush(buffer, monitor, skipZone)
     for y = 1, buffer.height do
-        local skipped = skipZone
-            and y >= skipZone.y1
-            and y <= skipZone.y2
-
-        if not skipped then
-            local chars = buffer.flushChars[y] or {}
-            local fg = buffer.flushFg[y] or {}
-            local bg = buffer.flushBg[y] or {}
-            buffer.flushChars[y] = chars
-            buffer.flushFg[y] = fg
-            buffer.flushBg[y] = bg
-
-            for x = 1, buffer.width do
-                chars[x] = buffer.chars[y][x]
-                fg[x] = colors.toBlit(buffer.fg[y][x])
-                bg[x] = colors.toBlit(buffer.bg[y][x])
-            end
-
-            local charLine = table.concat(chars)
-            local fgLine = table.concat(fg)
-            local bgLine = table.concat(bg)
-            local signature = charLine .. "\0" .. fgLine .. "\0" .. bgLine
-
+        if not skipZone or y < skipZone.y1 or y > skipZone.y2 then
+            local chars, fg, bg = encodeRow(buffer, y)
+            local signature = chars .. "\0" .. fg .. "\0" .. bg
             if buffer.lastFlushLine[y] ~= signature then
                 monitor.setCursorPos(1, y)
-                monitor.blit(charLine, fgLine, bgLine)
+                monitor.blit(chars, fg, bg)
                 buffer.lastFlushLine[y] = signature
             end
         end

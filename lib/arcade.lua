@@ -56,6 +56,27 @@ function arcade.tile(frame, x, y, cw, ch, art)
     end
 end
 
+-- PixelBox produces complete terminal rows. Keep them encoded all the way
+-- through the shared differential flush; HUD rows still use normal cells.
+function arcade.canvas(frame, top, rows)
+    local box = frame.arcadeBox
+    if not box or box.term_height ~= rows or frame.canvasTop ~= top then
+        local y
+        box = pixelbox.new({
+            getSize = function() return frame.width, rows end,
+            setCursorPos = function(_, row) y = top + row - 1 end,
+            blit = function(chars, fg, bg)
+                local line = frame.blitRows[y] or {}
+                line[1], line[2], line[3] = chars, fg, bg
+                frame.blitRows[y] = line
+            end,
+        }, colors.black)
+        frame.arcadeBox, frame.canvasTop = box, top
+    end
+    frame.blitRows = frame.blitRows or {}
+    return box
+end
+
 local function hit(frame, x, y)
     for _, zone in ipairs(frame.actions) do
         if x >= zone.x and x < zone.x + zone.w and y >= zone.y and y < zone.y + zone.h then
@@ -66,7 +87,7 @@ end
 
 function arcade.run(screen, game)
     local state = game.new()
-    local frame, timer
+    local frame, timer, timerStart, swipeX, swipeY
     local dirty = true
     local function cancelTimer()
         if timer then os.cancelTimer(timer); timer = nil end
@@ -77,19 +98,23 @@ function arcade.run(screen, game)
             frame = ui.newBuffer(w, h, colors.white, colors.black, nil, frame)
             frame.actions = {}
             frame.ready = w >= 22 and h >= 14
+        end
+        local delay = frame.ready and game.delay and game.delay(state)
+        if delay and not timer then
+            timerStart = os.clock()
+            timer = os.startTimer(delay)
+        elseif not delay then cancelTimer() end
+
+        if dirty then
             if frame.ready then
                 game.draw(state, frame)
             else
                 arcade.text(frame, 1, 1, "Need 22x14", colors.yellow)
-                arcade.button(frame, 1, math.min(3, h), math.min(w, 6), 1, "back", "Back", colors.gray)
+                arcade.button(frame, 1, math.min(3, frame.height), math.min(frame.width, 6), 1, "back", "Back", colors.gray)
             end
             ui.flush(frame, screen)
             dirty = false
         end
-        local delay = frame.ready and game.delay and game.delay(state)
-        if delay and not timer then timer = os.startTimer(delay)
-        elseif not delay then cancelTimer() end
-
         local event, a, b, c = os.pullEventRaw()
         local action
         if event == "terminate" then action = "back"
@@ -98,18 +123,32 @@ function arcade.run(screen, game)
             elseif frame.ready and game.keys then action = game.keys[a] end
         elseif event == "mouse_click" and (a == 1 or a == 2) then
             action = hit(frame, b, c)
+            swipeX, swipeY = nil, nil
+            if action == "swipe" and game.swipe then
+                if a == 1 then swipeX, swipeY = b, c end
+                action = nil
+            end
             if a == 2 and (type(action) ~= "number" or not game.rightClick) then action = nil end
-        elseif event == "term_resize" then dirty = true
+        elseif (event == "mouse_drag" or event == "mouse_up") and a == 1 and swipeX then
+            action = game.swipe(b-swipeX, c-swipeY)
+            if action or event == "mouse_up" then swipeX, swipeY = nil, nil end
+        elseif event == "term_resize" then
+            swipeX, swipeY = nil, nil
+            dirty = true
         elseif event == "timer" and timer and a == timer then
             timer = nil
-            game.step(state)
-            dirty = true
+            if game.tick then
+                dirty = game.tick(state, math.max(delay, os.clock()-timerStart))
+            else
+                game.step(state)
+                dirty = true
+            end
         end
         if action == "back" then cancelTimer(); return end
         if action then
-            local result = game.input(state, action, event == "mouse_click" and a == 2)
+            local result, redraw = game.input(state, action, event == "mouse_click" and a == 2)
             if result then cancelTimer(); return result end
-            dirty = true
+            dirty = redraw ~= false
         end
     end
 end

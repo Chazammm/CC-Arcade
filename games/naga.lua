@@ -1,37 +1,38 @@
 local arcade = require("lib.arcade")
-local game = {}
-local SIDE = 8
+local game = {width=40, height=32}
+
+-- Positions are cells in the courtyard. The camera and artwork use three
+-- Pocket subpixels per cell, independently of the size of the terminal.
+local W, H, CELL = game.width, game.height, 3
 local dx, dy = {0, 1, 0, -1}, {-1, 0, 1, 0}
-local head = {{"dd555d","d55544","5555f4","d55555","dd00ff","dd00f6"}}
--- The source faces right. Gold eyes and white fangs use neighbouring pixels
--- so they survive the terminal's two-colours-per-character limit.
-for i = 2, 4 do
-    head[i] = {}
-    for y = 1, 6 do
-        local row = {}
-        for x = 1, 6 do row[x] = head[i-1][7-x]:sub(y, y) end
-        head[i][y] = table.concat(row)
-    end
+
+local function coords(index)
+    return (index - 1) % W, math.floor((index - 1) / W)
 end
-local faces = {head[4],head[1],head[2],head[3]}
-local scales = {"7dddd7","d5555d","d5dd5d","dd55dd","5d55d5","7dddd7"}
-local apple = {"77c557","77c577","7ee4e7","e0eeee","eeeeee","7e77e7"}
-local stone = {"777777","777787","777777","787777","777777","777777"}
-local moss = {"777777","777777","7d7777","777777","777d77","777777"}
 
 local function plantApple(s)
-    local occupied, free = {}, {}
+    local occupied, near, free = {}, {}, {}
     for _, part in ipairs(s.body) do occupied[part] = true end
-    for i = 1, SIDE * SIDE do
-        if not occupied[i] then free[#free + 1] = i end
+    local x, y = coords(s.body[1])
+    for i = 1, W * H do
+        if not occupied[i] then
+            free[#free + 1] = i
+            local ax, ay = coords(i)
+            local distance = math.abs(ax - x) + math.abs(ay - y)
+            if distance >= 4 and distance <= 9 then near[#near + 1] = i end
+        end
     end
-    if #free == 0 then s.phase, s.apple = "won", nil
-    else s.apple = free[math.random(#free)] end
+    if #free == 0 then s.phase, s.apple = "won", nil; return end
+    local pool = #near > 0 and near or free
+    s.apple = pool[math.random(#pool)]
 end
 
 local function reset(s)
-    s.body, s.direction, s.turns = {29,28,27}, 2, {}
+    local middle = math.floor(H / 2) * W + math.floor(W / 2)
+    s.body, s.direction, s.turns = {middle, middle-1, middle-2, middle-3, middle-4}, 2, {}
     s.score, s.phase = 0, "ready"
+    s.travel, s.offset, s.oldTail = 1, CELL, nil
+    s.cameraX, s.cameraY = nil, nil
     plantApple(s)
     return s
 end
@@ -46,54 +47,191 @@ function game.input(s, action)
         elseif s.phase == "paused" or s.phase == "ready" then s.phase = "playing" end
     elseif type(action) == "number" and (s.phase == "ready" or s.phase == "playing") then
         local last = s.turns[#s.turns] or s.direction
-        if math.abs(action - last) == 2 then return end
+        if math.abs(action - last) == 2 then return nil, false end
         if action ~= last and #s.turns < 2 then s.turns[#s.turns + 1] = action end
+        local starting = s.phase == "ready"
         s.phase = "playing"
+        return nil, starting
     end
 end
 
-function game.delay(s)
-    if s.phase == "playing" then return math.max(0.18, 0.4 - s.score * 0.012) end
+function game.swipe(dxCells, dyCells)
+    -- Terminal characters are taller than they are wide.
+    local x, y = dxCells*2, dyCells*3
+    if math.max(math.abs(x), math.abs(y)) < 3 then return end
+    if math.abs(x) > math.abs(y) then return x > 0 and 2 or 4 end
+    return y > 0 and 3 or 1
 end
 
+function game.delay(s)
+    if s.phase == "playing" then return 0.05 end
+end
+
+-- Commit one cell, retaining the tail's origin for interpolation. Each
+-- following segment starts at the current position of its successor.
 function game.step(s)
     if s.phase ~= "playing" then return end
     s.direction = table.remove(s.turns, 1) or s.direction
-    local first = s.body[1] - 1
-    local x = first % SIDE + dx[s.direction]
-    local y = math.floor(first / SIDE) + dy[s.direction]
-    if x < 0 or y < 0 or x >= SIDE or y >= SIDE then s.phase = "lost"; return end
-    local nextHead = 1 + x + y * SIDE
+    local x, y = coords(s.body[1])
+    x, y = x + dx[s.direction], y + dy[s.direction]
+    if x < 0 or y < 0 or x >= W or y >= H then s.phase = "lost"; return end
+    local nextHead = 1 + x + y * W
     local grow = nextHead == s.apple
     for i = 1, #s.body - (grow and 0 or 1) do
         if s.body[i] == nextHead then s.phase = "lost"; return end
     end
+    s.oldTail = s.body[#s.body]
     if not grow then table.remove(s.body) end
     table.insert(s.body, 1, nextHead)
     if grow then s.score = s.score + 1; plantApple(s) end
 end
 
+function game.tick(s, elapsed)
+    if s.phase ~= "playing" then return false end
+    local oldOffset = s.offset
+    local duration = math.max(0.15, 0.26 - s.score * 0.005)
+    -- A stalled server may finish the current move but cannot run several
+    -- unseen moves through the player's queued turns.
+    local travel = s.travel + math.min(elapsed, 0.15) / duration
+    local advanced = travel > 1
+    if advanced then
+        game.step(s)
+        if s.phase ~= "playing" then s.offset, s.travel = CELL, 1; return true end
+        travel = travel - 1
+    end
+    s.travel = travel
+    s.offset = math.floor(travel * CELL + 0.5)
+    return advanced or s.offset ~= oldOffset
+end
+
+-- One quiet repeating stone texture keeps the moving head and red apple
+-- legible. An actual wall runs along the outside edge of the playable cells.
+local floorRows = {}
+for y = 0, H * CELL - 1 do
+    local row = {}
+    for x = 0, W * CELL - 1 do
+        local colour = colors.black
+        if x == 0 or y == 0 or x == W*CELL-1 or y == H*CELL-1 then
+            colour = (x+y)%5 == 0 and colors.lightGray or colors.gray
+        elseif (x + (math.floor(y / 9) % 2)*5) % 12 < (y % 9 == 0 and 3 or 1) and y % 9 < 2 then
+            colour = colors.gray
+        elseif (x + 3*y) % 41 == 0 and y % 7 == 0 then colour = colors.green end
+        row[x] = colour
+    end
+    floorRows[y] = row
+end
+
+local function segmentPosition(s, index)
+    local x, y = coords(s.body[index])
+    if s.offset == CELL or not s.oldTail then return x*CELL, y*CELL end
+    local ox, oy = coords(s.body[index+1] or s.oldTail)
+    return ox*CELL + (x-ox)*s.offset, oy*CELL + (y-oy)*s.offset
+end
+
+local function track(previous, head, window, world)
+    if window >= world then return -math.floor((window-world)/2) end
+    local origin = previous or (head - math.floor(window/2))
+    local inset = math.floor(window/3)
+    origin = math.min(origin, head - inset)
+    origin = math.max(origin, head - window + inset + 1)
+    return math.max(0, math.min(origin, world-window))
+end
+
+local function pixel(box, x, y, colour)
+    if x >= 1 and x <= box.width and y >= 1 and y <= box.height then
+        box.canvas[y][x] = colour
+    end
+end
+
+-- The head and fruit slightly overhang their cells. At Pocket scale
+-- that gives the leaf, eye and paired fangs enough room to survive blitting.
+local headArt = {" d555 ", "d55544", "d55544", "d55fff", " d5000", "   00 "}
+local appleArt = {"   c55", "   c55", " eeeee", "e00eee", "eeeeee", " ee e "}
+local tailArt = {"  d","d55","  d"}
+local function sprite(box, x, y, art, direction)
+    local size = #art
+    local inset = math.floor((CELL-size)/2)
+    for row = 1, size do
+        for col = 1, size do
+            local digit = tonumber(art[row]:sub(col,col), 16)
+            if digit then
+                local u,v = col-1,row-1
+                if direction == 1 then u,v = v,size-1-u
+                elseif direction == 3 then u,v = size-1-v,u
+                elseif direction == 4 then u,v = size-1-u,size-1-v end
+                pixel(box, x+inset+u, y+inset+v, 2^digit)
+            end
+        end
+    end
+end
+
+local function paintWorld(s, box)
+    local hx, hy = segmentPosition(s, 1)
+    s.cameraX = track(s.cameraX, hx+1, box.width, W*CELL)
+    s.cameraY = track(s.cameraY, hy+1, box.height, H*CELL)
+    for y = 1, box.height do
+        local dest = box.canvas[y]
+        local source = floorRows[s.cameraY+y-1]
+        for x = 1, box.width do
+            dest[x] = source and source[s.cameraX+x-1] or colors.black
+        end
+    end
+    local x0,y0 = 1-s.cameraX, 1-s.cameraY
+    local bearing
+    if s.apple then
+        local ax,ay = coords(s.apple)
+        local x,y = x0+ax*CELL, y0+ay*CELL
+        sprite(box, x, y, appleArt)
+        if x+1 < 1 or x+1 > box.width or y+1 < 1 or y+1 > box.height then
+            local horizontal = x < 1 and "<" or x+1 > box.width and ">" or ""
+            local vertical = y < 1 and "^" or y+1 > box.height and "v" or ""
+            bearing = horizontal .. vertical
+        end
+    end
+    for i = #s.body, 2, -1 do
+        local x,y = segmentPosition(s, i)
+        x,y = x+x0,y+y0
+        if x >= -1 and x <= box.width and y >= -1 and y <= box.height then
+            if i == #s.body then
+                local toward = s.body[i-1] - s.body[i]
+                local facing = toward == -W and 1 or toward == W and 3 or toward == -1 and 4 or 2
+                sprite(box, x, y, tailArt, facing)
+            else
+                for row = 0,2 do
+                    for col = 0,2 do pixel(box,x+col,y+row,colors.green) end
+                end
+                pixel(box,x+1,y+1,colors.lime)
+                pixel(box,x+1,y,colors.lime)
+            end
+        end
+    end
+    sprite(box, hx+x0, hy+y0, headArt, s.direction)
+    box:render()
+    return bearing
+end
+
+local status = {ready="Swipe/Arrows", paused="Paused", lost="Lost", won="Won!"}
+local buttons = {{4,"<"}, {1,"^"}, {3,"v"}, {2,">"}}
+
 function game.draw(s, f)
-    arcade.button(f, 1, 1, 5, 1, "back", "Menu", colors.gray)
-    arcade.text(f, 7, 1, "Apples " .. s.score, colors.lime)
+    local box = arcade.canvas(f, 2, f.height-3)
+    local bearing = paintWorld(s, box)
+    arcade.zone(f, 1, 2, f.width, f.height-3, "swipe")
+    arcade.button(f, 1, 1, 4, 1, "back", "Menu", colors.gray)
     local over = s.phase == "lost" or s.phase == "won"
     local label = over and "Retry" or s.phase == "playing" and "Pause" or "Play"
-    arcade.button(f, f.width - 5, 1, 6, 1, over and "new" or "pause", label, colors.blue)
-    local status = {ready="Tap an arrow to start", paused="Paused", lost="Game over", won="Courtyard cleared!"}
-    arcade.text(f, 1, 2, status[s.phase] or "", colors.yellow)
-    local grid = arcade.grid(f, SIDE, SIDE)
-    local function draw(index, sprite)
-        arcade.tile(f, grid.x + (index - 1) % SIDE * grid.cw,
-            grid.y + math.floor((index - 1) / SIDE) * grid.ch, grid.cw, grid.ch, sprite)
+    local info = status[s.phase]
+    if over then info = info .. " " .. s.score end
+    if not info then
+        local prefix = f.width < 25 and "A: " or "Apples "
+        info = prefix .. s.score .. (bearing and " " .. bearing or "")
     end
-    for i = 1, SIDE * SIDE do draw(i, i % 3 == 0 and moss or stone) end
-    if s.apple then draw(s.apple, apple) end
-    for i = #s.body, 2, -1 do draw(s.body[i], scales) end
-    draw(s.body[1], faces[s.direction])
-    for i, button in ipairs({{4,"<"}, {1,"^"}, {3,"v"}, {2,">"}}) do
-        local x = math.floor((i - 1) * f.width / 4) + 1
-        arcade.button(f, x, f.height - 1, math.floor(i * f.width / 4) - x + 1, 2,
-            button[1], button[2], i % 2 == 0 and colors.green or colors.gray)
+    arcade.text(f, 6, 1, info, s.phase == "playing" and colors.lime or colors.yellow)
+    arcade.button(f, f.width-4, 1, 5, 1, over and "new" or "pause", label, colors.blue)
+    for i, button in ipairs(buttons) do
+        local x = math.floor((i-1)*f.width/4)+1
+        arcade.button(f, x, f.height-1, math.floor(i*f.width/4)-x+1, 2,
+            button[1], button[2], i%2 == 0 and colors.green or colors.gray)
     end
 end
 

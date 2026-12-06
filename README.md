@@ -16,8 +16,8 @@ main
 | Game | How to play |
 | --- | --- |
 | **CC-Royale** | Choose eight cards and tap **Play VS BOT**. A purple `[EVO]` identifies cards with an Evolution. **Evo** equips one from your deck. Tap a hand card, then its destination. **Menu** leaves the match. The rear speaker plays sound effects and streamed music. |
-| **Minesweeper** | Clear the 54 safe blocks in an 8×8 field containing ten TNT blocks. Tap **Dig mode** to switch to flags. Right-click also toggles a flag. The first dig opens a safe area. Numbers count all eight neighbouring positions. |
-| **Naga Snake** | Guide the Twilight Forest Naga through the mossy courtyard to eat red apples. Use the bottom arrows or keyboard arrow keys. Each apple grows the serpent and speeds it up. Hitting a wall or your body ends the round. Fill the courtyard to win. |
+| **Minesweeper** | Clear the 54 safe blocks in an 8×8 field containing ten TNT blocks. Tap **Dig mode** to switch to flags. Right-click also toggles a flag. The first dig opens a safe area. In Dig mode, tap an open number when its flag count matches to uncover the remaining neighbours. Exposed red TNT blocks have a white lettered band on the standard Pocket. |
+| **Naga Snake** | Guide the Twilight Forest Naga through a 40×32 courtyard to eat red apples. Swipe on the field, tap a bottom arrow, or use the keyboard arrows. The camera follows as you approach the edge of the view. Arrows beside the score point toward an off-screen apple. Each apple grows the serpent and speeds it up. Only the outer wall and your own body end the round. Fill the courtyard to win. |
 
 Tap **Menu** or press **Q** to return to the launcher. **Exit to shell** closes it. The Pocket layout supports 22×14 and larger. Both new games use original Lua rules and original pixel art.
 

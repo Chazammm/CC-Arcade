@@ -12,7 +12,7 @@ CC:Tweaked nutzt Cobalt auf Basis von Lua 5.2 mit ausgewählten weiteren Sprachf
 
 ## Ein neues Spiel anschließen
 
-Jedes Spiel ist ein Lua-Modul in `games/`. `new()` erzeugt einen frischen Zustand pro Start. `draw(state, frame)` zeichnet den aktuellen Zustand. `input(state, action, rightClick)` verarbeitet die Aktionen der angezeigten Felder. Für Bewegung kann das Modul `delay(state)` und `step(state)` anbieten. Eine Verzögerung in Sekunden aktiviert den Timer, `nil` pausiert ihn. Ein Spielzug verändert den Zustand ausschließlich in den Eingabe- und Timerfunktionen.
+Jedes Spiel ist ein Lua-Modul in `games/`. `new()` erzeugt einen frischen Zustand pro Start. `draw(state, frame)` zeichnet den aktuellen Zustand. `input(state, action, rightClick)` verarbeitet die Aktionen der angezeigten Felder. Für Bewegung kann das Modul `delay(state)` und `step(state)` anbieten. Eine Verzögerung in Sekunden aktiviert den Timer, `nil` pausiert ihn. Für Animationen erhält alternativ `tick(state, elapsed)` die vergangene Zeit in Sekunden. Ein Rückgabewert von `false` überspringt das Zeichnen eines identischen Zwischenbildes. Ein Spielzug verändert den Zustand ausschließlich in den Eingabe- und Timerfunktionen.
 
 Ein minimales Modul mit einem antippbaren Zähler sieht so aus.
 
@@ -49,12 +49,16 @@ Trage Titel, Symbol und Startfunktion im Katalog in `src/console.lua` ein. Start
 | `arcade.grid(frame, columns, rows)` | Liefert Ursprung und Zellmaße für das Spielfeld zwischen Kopfzeile und Steuerung. |
 | `arcade.tile(frame, x, y, cw, ch, art)` | Zeichnet ein Originalsprite aus sechs Zeilen mit je sechs hexadezimalen CC-Farbcodes. PixelBox kodiert die Zellgröße einmal pro Motiv. |
 | `arcade.zone(frame, x, y, w, h, id)` | Verknüpft ein gezeichnetes Feld mit einer Aktion, zum Beispiel einem numerischen Feldindex. |
+| `arcade.canvas(frame, top, rows)` | Liefert eine wiederverwendbare PixelBox über die volle Breite. `box:render()` schreibt fertige Blit-Zeilen für den gemeinsamen Bildpuffer. Die Kopfzeile und Tasten liegen außerhalb des Pixelbereichs. |
+| `game.swipe(dx, dy)` | Eine Zone mit ID `swipe` erkennt eine Wischbewegung und liefert höchstens eine Richtungsaktion pro Berührung. Die Differenzen sind in Terminalzeichen angegeben. |
 | `game.keys`, `game.rightClick` | Optionale Tabelle von Tastencodes auf Aktionen und optionaler Rechtsklick auf nummerierte Felder. |
 
 ## Erfahrungen aus CC-Royale
 
 - Zeichne und teste auf **26×20 und 22×14**. Kleine Displays zeigen volle Namen und bedienbare Schaltflächen. Verwende dieselben Zellgrenzen zum Zeichnen und Treffen. Bei zu kleinem Bildschirm hält die Arcade Spieltimer an.
 - Eine CC-Terminalzelle stellt nur zwei Farben gleichzeitig dar. Lege Augen, Fangzähne, Apfel und Flagge deshalb als zusammenhängende Pixelgruppen an. Prüfe das tatsächlich kodierte Bild auch in der kleinsten Zellgröße.
+- Bei Snake sind die 40×32 Spielfelder unabhängig von der Fenstergröße. Drei Subpixel pro Feld ergeben auf dem 26×20-Pocket eine Sicht von rund 17×17 Feldern. Kollisionsprüfung und Wachstum passieren an Zellgrenzen. Dazwischen bewegen sich die Segmente in Subpixel-Schritten. Der nächste Timer beginnt vor dem Zeichnen.
+- Für die TNT-Banderole passen auf dem normalen Pocket drei native Buchstaben nebeneinander. Schmalere Felder verwenden das kompakte rote Blockmotiv.
 - Verarbeite `mouse_click` für den eingebauten Pocket-Bildschirm. Aktualisiere das Layout bei `term_resize`. Räume Timer und Audio beim Verlassen auf, damit das nächste Spiel keine Ereignisse des vorherigen übernimmt.
 - Lasse Fehler bei der Auswahl den gültigen Spielzustand erhalten. In CC-Royale bleibt die Evo-Auswahl nach einem Fehlklick offen. Im Minenfeld schützt eine Flagge vor einem versehentlichen Aufdecken.
 - Berechne Treffer und Kosten aus dem Spielzustand. Beträge in der Oberfläche dürfen die spielbare Menge nicht vorzeitig aufrunden. Bei grobem Raster müssen sichtbare Ziele durch die tatsächliche Antippposition erreichbar bleiben.
@@ -63,4 +67,4 @@ Trage Titel, Symbol und Startfunktion im Katalog in `src/console.lua` ein. Start
 
 ## Prüfen
 
-Starte `lua5.2 tests/test_arcade.lua` und `lua5.4 tests/test_arcade.lua` aus dem Repository. Die Tests fahren den echten Launcher hoch, öffnen jedes Spiel und bedienen das Menü. Sie prüfen alle 64 möglichen ersten Minenfeldzüge, Flaggen, Gewinn und Verlust, Naga-Wachstum, Richtungswechsel, Kollisionen, das volle Brett, Pause und Größenwechsel. `tests/test_pocket_bot.lua` deckt zusätzlich den vollständigen Royale-Spielablauf ab. Ein Ordner als erstes Argument an `test_arcade.lua` speichert die echten Terminalzeilen der drei Ansichten zur visuellen Prüfung.
+Starte `lua5.2 tests/test_arcade.lua` und `lua5.4 tests/test_arcade.lua` aus dem Repository. Die Tests fahren den echten Launcher hoch, öffnen jedes Spiel und bedienen das Menü. Sie prüfen alle 64 möglichen ersten Minenfeldzüge, Flaggen, das Öffnen der Nachbarfelder, die zehn TNT-Banderolen, Naga-Wachstum, Wischgesten, Zwischenbilder, Kamera, Kollisionen, das volle Brett, Pause und Größenwechsel. `tests/test_pocket_bot.lua` deckt zusätzlich den vollständigen Royale-Spielablauf ab. Ein Ordner als erstes Argument an `test_arcade.lua` speichert die echten Terminalzeilen der drei Ansichten zur visuellen Prüfung.

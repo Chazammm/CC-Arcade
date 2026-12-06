@@ -40,29 +40,108 @@ for first = 1, 64 do
     assert(s.count==0 and not s.mines and not s.result and not s.flagMode)
 end
 
+-- Find a frontier number with both mines and safe covered neighbours.
+local function chordField()
+    for attempt = 1, 64 do
+        local state = mines.new()
+        mines.input(state,attempt)
+        for i = 1,64 do
+            if state.open[i] and state.numbers[i] > 0 then
+                local bombs, safe = {}, {}
+                for other = 1,64 do
+                    local dx = math.abs((i-1)%8 - (other-1)%8)
+                    local dy = math.abs(math.floor((i-1)/8) - math.floor((other-1)/8))
+                    if math.max(dx,dy)==1 and not state.open[other] then
+                        local list = state.mines[other] and bombs or safe
+                        list[#list+1] = other
+                    end
+                end
+                if #safe>0 then return state,i,bombs,safe end
+            end
+        end
+    end
+    error("No testable chord")
+end
+for _, wrong in ipairs({false,true}) do
+    local field,number,bombs,safe = chordField()
+    local before = field.count
+    mines.input(field,number)
+    assert(field.count==before and not field.result)
+    if wrong then bombs[1]=safe[1] end
+    for _,i in ipairs(bombs) do mines.input(field,i,true) end
+    mines.input(field,number)
+    if wrong then assert(field.result=="Hit TNT")
+    else
+        assert(field.count>=before+#safe and field.result~="Hit TNT")
+        for _,i in ipairs(safe) do assert(field.open[i]) end
+    end
+end
+
+local W,H = naga.width,naga.height
+assert(W*H>=1000, "Large Pocket courtyard")
 local s = naga.new()
+local start, length = s.body[1], #s.body
 naga.input(s,4)
 assert(s.phase=="ready" and not naga.delay(s))
-s.apple = 30
+s.apple = start+1
 naga.input(s,2)
 naga.step(s)
-assert(s.body[1]==30 and #s.body==4 and s.score==1)
+assert(s.body[1]==start+1 and #s.body==length+1 and s.score==1)
 for _, index in ipairs(s.body) do assert(index ~= s.apple) end
 naga.input(s,1); naga.input(s,3); naga.input(s,4)
-naga.step(s); assert(s.body[1]==22)
-naga.step(s); assert(s.body[1]==21)
-naga.input(s,"pause"); naga.step(s); assert(s.body[1]==21 and not naga.delay(s))
+naga.step(s); assert(s.body[1]==start+1-W)
+naga.step(s); assert(s.body[1]==start-W)
+naga.input(s,"pause"); naga.step(s); assert(s.body[1]==start-W and not naga.delay(s))
 naga.input(s,"new")
-s.body, s.direction, s.phase, s.apple = {1,2,10,9}, 3, "playing", 64
-naga.step(s); assert(s.body[1]==9 and s.phase=="playing", "The moving tail must be safe")
-s.body, s.direction = {1,2,10,9}, 2
+s.body, s.direction, s.phase, s.apple = {1,2,W+2,W+1}, 3, "playing", W*H
+naga.step(s); assert(s.body[1]==W+1 and s.phase=="playing", "The moving tail must be safe")
+s.body, s.direction = {1,2,W+2,W+1}, 2
 naga.step(s); assert(s.phase=="lost", "Body collision")
-naga.input(s,"new")
-s.body, s.direction, s.phase = {1,2,3}, 4, "playing"
-naga.step(s); assert(s.phase=="lost", "Wall collision")
-s.body, s.direction, s.phase, s.apple = {}, 2, "playing", 64
-for i=63,1,-1 do s.body[#s.body+1]=i end
-naga.step(s); assert(s.phase=="won" and #s.body==64 and not s.apple)
+for _,pair in ipairs({{1,4},{1,1},{W,2},{W*H,3}}) do
+    naga.input(s,"new")
+    s.body, s.direction, s.phase = {pair[1]}, pair[2], "playing"
+    naga.step(s); assert(s.phase=="lost", "Wall collision")
+end
+s.body, s.direction, s.phase, s.apple = {}, 2, "playing", W*H
+for i=W*H-1,1,-1 do s.body[#s.body+1]=i end
+naga.step(s); assert(s.phase=="won" and #s.body==W*H and not s.apple)
+
+local ui = require("src.ui_buffer")
+local function drawNaga(state, frame, width, height)
+    frame = ui.newBuffer(width,height,colors.white,colors.black,nil,frame)
+    frame.actions = {}
+    naga.draw(state,frame)
+    local pixels = {}
+    for y=2,height-2 do
+        local line = assert(frame.blitRows[y], "Court must reach both screen edges")
+        assert(#line[1]==width)
+        pixels[#pixels+1] = table.concat(line)
+    end
+    return frame,table.concat(pixels)
+end
+s=naga.new()
+s.apple=W*H
+naga.input(s,2)
+local frame,image = drawNaga(s,nil,26,20)
+local cameraStart = s.cameraX
+local seen = {[image]=true}
+for i=1,5 do
+    naga.tick(s,0.05)
+    frame,image = drawNaga(s,frame,26,20)
+    seen[image]=true
+end
+local images=0
+for _ in pairs(seen) do images=images+1 end
+assert(images>=4 and s.body[1]==start+1, "Cell movement needs visible intermediate positions")
+local oldPosition=s.body[1]
+naga.tick(s,10)
+assert(s.body[1]-oldPosition<=1, "A lag spike cannot skip multiple cells")
+for i=1,36 do naga.tick(s,0.05);frame=drawNaga(s,frame,26,20) end
+assert(s.cameraX>cameraStart and s.phase=="playing")
+local beforeResize=s.body[1]
+frame=drawNaga(s,frame,22,14)
+assert(s.body[1]==beforeResize and s.apple==W*H, "Resize changed the court")
+assert(naga.swipe(1,0)==nil and naga.swipe(-3,0)==4 and naga.swipe(1,2)==3)
 
 local w,h,x,y = 26,20,1,1
 local rows, fgRows, bgRows = {},{},{}
@@ -118,11 +197,33 @@ local events=coroutine.create(function()
     assert(position("TNT flags 1/10"))
     tapLabel("Flag mode")
     coroutine.yield("mouse_click",1,14,10)
+    for row=0,7 do
+        for col=0,7 do
+            if not position("Hit TNT") and not position("Field cleared!") then
+                coroutine.yield("mouse_click",1,2+3*col,3+2*row)
+            end
+        end
+    end
+    local labelled=0
+    for line=3,18 do
+        for col=2,23,3 do
+            if rows[line]:sub(col,col+2)=="TNT" then
+                assert(fgRows[line]:sub(col,col+2)=="fff" and bgRows[line]:sub(col,col+2)=="000")
+                labelled=labelled+1
+            end
+        end
+    end
+    assert(labelled==10, "All ten TNT blocks must carry the readable TNT band")
     capture("mines")
     tapLabel("Menu")
     tapLabel("Naga Snake")
+    coroutine.yield("mouse_click",1,13,10)
+    coroutine.yield("mouse_drag",1,14,10)
+    assert(position("Swipe/Arrows"), "Short touch jitter must not start a run")
+    coroutine.yield("mouse_drag",1,16,10)
+    coroutine.yield("mouse_up",1,16,10)
+    assert(position("Apples 0"), "Swiping the court must steer immediately")
     capture("naga")
-    tapLabel("Play")
     local oldTimer=serial
     assert(timers[oldTimer] and position("Pause"))
     w,h=18,12
