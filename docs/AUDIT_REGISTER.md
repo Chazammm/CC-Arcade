@@ -296,3 +296,4 @@ no combat, movement, balance, renderer or card definition changes were made.
 | ID | Priority | Scenario | Evidence |
 | --- | --- | --- | --- |
 | POCKET-001 | CONFIRMED P1 for Pocket solo play | The arena entry point requires two external monitors and ignores clicks on the built-in terminal. The Pocket mode needs a compact P1 view, a P2 bot and the speaker upgrade on the back. | tests/test_pocket_bot.lua exercises the public entry loop. Physical ATM10 testing pending. |
+| POCKET-002 | CONFIRMED P2, narrow-screen labels | The 26×20 Pocket clipped long card names in both the collection and hand. Use full-name rows, responsive pagination and wrapped feedback. | Reproduced from the user screenshot. tests/test_pocket_bot.lua checks all playable names, evolutions, costs and click targets on six virtual sizes, including 22×14 and 26×20. |

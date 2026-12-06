@@ -1029,6 +1029,14 @@ function cards.get(id)
     return cards.byId[id]
 end
 
+-- Both drawing and hit testing use the visible page after a resize.
+function cards.collectionPage(requested, pageSize)
+    pageSize = pageSize or 16
+    local count = math.max(1, math.ceil(#cards.list / pageSize))
+    local page = math.max(1, math.min(requested or 1, count))
+    return page, count, (page - 1) * pageSize
+end
+
 function cards.isSelectable(cardOrId)
     local card = type(cardOrId) == "table" and cardOrId or cards.byId[cardOrId]
     return card ~= nil and card.devOnly ~= true

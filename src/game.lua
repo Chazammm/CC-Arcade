@@ -3420,24 +3420,17 @@ function Game.cycleBotDifficulty(state)
     return true
 end
 
-local COLLECTION_PAGE_SIZE = 16
-
-local function collectionPageCount()
-    return math.max(1, math.ceil(#cards.list / COLLECTION_PAGE_SIZE))
+local function collectionCardForSlot(player, slot, pageSize)
+    local _, _, offset = cards.collectionPage(player.collectionPage, pageSize)
+    return cards.list[offset + slot]
 end
 
-local function collectionCardForSlot(player, slot)
-    local page = math.max(1, math.min(collectionPageCount(), player.collectionPage or 1))
-    local index = (page - 1) * COLLECTION_PAGE_SIZE + slot
-    return cards.list[index]
-end
-
-function Game.cycleCollectionPage(state, playerId, delta)
+function Game.cycleCollectionPage(state, playerId, delta, pageSize)
     local player = state.players[playerId]
     if not player then return false end
 
-    local pages = collectionPageCount()
-    local page = (player.collectionPage or 1) + (delta or 1)
+    local page, pages = cards.collectionPage(player.collectionPage, pageSize)
+    page = page + (delta or 1)
     if page < 1 then page = pages end
     if page > pages then page = 1 end
     player.collectionPage = page
@@ -3534,11 +3527,11 @@ function Game.handleTouch(state, playerId, x, y, layout)
         if player.infoOpen then
             if layout.collectionPageButtons then
                 if hit(layout.collectionPageButtons.prev, x, y) then
-                    Game.cycleCollectionPage(state, playerId, -1)
+                    Game.cycleCollectionPage(state, playerId, -1, layout.collectionPageSize)
                     emitSound(state, "minecraft:block.note_block.hat", 0.35, 0.9)
                     return
                 elseif hit(layout.collectionPageButtons.next, x, y) then
-                    Game.cycleCollectionPage(state, playerId, 1)
+                    Game.cycleCollectionPage(state, playerId, 1, layout.collectionPageSize)
                     emitSound(state, "minecraft:block.note_block.hat", 0.35, 1.3)
                     return
                 end
@@ -3547,7 +3540,7 @@ function Game.handleTouch(state, playerId, x, y, layout)
             if layout.collectionCards then
                 for slot, zone in ipairs(layout.collectionCards) do
                     if hit(zone, x, y) then
-                        local card = collectionCardForSlot(player, slot)
+                        local card = collectionCardForSlot(player, slot, layout.collectionPageSize)
                         if card then
                             player.infoCardId = card.id
                             emitSound(state, "minecraft:block.note_block.hat", 0.35, 1.3)
@@ -3616,11 +3609,11 @@ function Game.handleTouch(state, playerId, x, y, layout)
 
         if layout.collectionPageButtons then
             if hit(layout.collectionPageButtons.prev, x, y) then
-                Game.cycleCollectionPage(state, playerId, -1)
+                Game.cycleCollectionPage(state, playerId, -1, layout.collectionPageSize)
                 emitSound(state, "minecraft:block.note_block.hat", 0.35, 0.9)
                 return
             elseif hit(layout.collectionPageButtons.next, x, y) then
-                Game.cycleCollectionPage(state, playerId, 1)
+                Game.cycleCollectionPage(state, playerId, 1, layout.collectionPageSize)
                 emitSound(state, "minecraft:block.note_block.hat", 0.35, 1.3)
                 return
             end
@@ -3658,7 +3651,7 @@ function Game.handleTouch(state, playerId, x, y, layout)
         if layout.collectionCards then
             for slot, zone in ipairs(layout.collectionCards) do
                 if hit(zone, x, y) then
-                    local card = collectionCardForSlot(player, slot)
+                    local card = collectionCardForSlot(player, slot, layout.collectionPageSize)
                     if card then
                         if player.evolutionSelecting then
                             Game.setEvolutionCard(state, playerId, card.id)

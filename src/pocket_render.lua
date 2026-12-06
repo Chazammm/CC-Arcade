@@ -12,44 +12,65 @@ local function zone(x1, y1, x2, y2)
     return { x1 = x1, y1 = y1, x2 = x2, y2 = y2 or y1 }
 end
 
+-- A cell fits a selection mark, the longest playable name and its cost.
+local CARD_WIDTH, MIN_HEIGHT = 22, 14
+
+local function cardZone(slot, columns, width, top)
+    local col = (slot - 1) % columns
+    local y = top + math.floor((slot - 1) / columns)
+    return zone(math.floor(col * width / columns) + 1, y, math.floor((col + 1) * width / columns))
+end
+
 function render.layoutFor(screen)
     local w, h = ui.monitorSize(screen)
     local layout = layouts[screen]
     if layout and layout.width == w and layout.height == h then return layout end
     local half = math.floor(w / 2)
+    local columns = w >= 2 * CARD_WIDTH and 2 or 1
+    local handTop = h - 4 / columns + 1
+    local pagerY = h - 4
+    local pageSize = math.min(#cards.list, math.max(1, pagerY - 4) * columns)
     layout = {
-        width = w, height = h, tooSmall = w < 22 or h < 17,
-        arena = zone(1, 3, w, h - 2),
-        collectionCards = {}, cards = {},
-        collectionPageButtons = { prev = zone(1, 11, half), next = zone(half + 1, 11, w) },
-        evolutionSlot = zone(1, h - 4, w),
+        width = w, height = h, tooSmall = w < CARD_WIDTH or h < MIN_HEIGHT,
+        arena = zone(1, 4, w, handTop - 1),
+        collectionCards = {}, cards = {}, collectionPageSize = pageSize,
+        evolutionSlot = zone(1, h - 3, w),
         randomButton = zone(1, h - 2, half),
         botDifficultyButton = zone(half + 1, h - 2, w),
-        readyButton = zone(1, h, w),
+        readyButton = zone(1, h - 1, w, h),
         resultButtons = {
             rematch = zone(1, h - 5, w), deck = zone(1, h - 3, w), exit = zone(1, h - 1, w),
         },
     }
+    if pageSize < #cards.list then
+        layout.collectionPageButtons = { prev = zone(1, pagerY, half), next = zone(half + 1, pagerY, w) }
+    end
     layout.arena.compactSprites = w < 40 or h < 30
-    for i = 1, 16 do
-        local left = i % 2 == 1
-        local y = 3 + math.floor((i - 1) / 2)
-        layout.collectionCards[i] = zone(left and 1 or half + 1, y, left and half or w)
-    end
-    for i = 1, 4 do
-        local left = i % 2 == 1
-        local y = h - 1 + math.floor((i - 1) / 2)
-        layout.cards[i] = zone(left and 1 or half + 1, y, left and half or w)
-    end
+    for i = 1, pageSize do layout.collectionCards[i] = cardZone(i, columns, w, 4) end
+    for i = 1, 4 do layout.cards[i] = cardZone(i, columns, w, handTop) end
     layouts[screen] = layout
     return layout
 end
 
 local function button(b, z, text, bg, fg)
     ui.fill(b, z.x1, z.y1, z.x2, z.y2, bg)
-    text = util.truncate(text, z.x2 - z.x1 + 1)
     local x = z.x1 + math.floor((z.x2 - z.x1 + 1 - #text) / 2)
     ui.writeText(b, x, z.y1, text, fg or colors.white, bg)
+end
+
+local function cardRow(b, z, card, cost, mark, bg, fg)
+    ui.fill(b, z.x1, z.y1, z.x2, z.y2, bg)
+    ui.writeText(b, z.x1, z.y1, mark, colors.white, bg)
+    ui.writeText(b, z.x1 + 2, z.y1, card.name, fg or colors.white, bg)
+    local price = ("%gE"):format(cost)
+    ui.writeText(b, z.x2 - #price + 1, z.y1, price, fg or colors.lime, bg)
+end
+
+local function message(b, y, text)
+    local lines = ui.wrapWords(text, b.width)
+    for i = 1, math.min(2, #lines) do
+        ui.centered(b, y + i - 1, lines[i], colors.yellow)
+    end
 end
 
 local function drawLobby(b, state, l)
@@ -58,19 +79,21 @@ local function drawLobby(b, state, l)
     for _, id in ipairs(p.deck) do selected[id] = true end
     ui.centered(b, 1, "VS BOT  |  Deck " .. #p.deck .. "/8", colors.white)
     local prompt = p.feedback or (p.evolutionSelecting and "Pick an Evo from your deck" or "Tap cards to build a deck")
-    ui.centered(b, 2, util.truncate(prompt, b.width), colors.yellow)
-    local page = p.collectionPage
+    message(b, 2, prompt)
+    local page, pages, offset = cards.collectionPage(p.collectionPage, l.collectionPageSize)
     for i, z in ipairs(l.collectionCards) do
-        local card = cards.list[(page - 1) * #l.collectionCards + i]
+        local card = cards.list[offset + i]
         if card then
             local prefix = selected[card.id] and "+" or " "
             local bg = selected[card.id] and colors.green or colors.gray
             if p.evolutionCardId == card.id then prefix, bg = "*", colors.purple end
-            button(b, z, prefix .. card.name, bg)
+            cardRow(b, z, card, card.cost, prefix, bg)
         end
     end
-    button(b, l.collectionPageButtons.prev, "< Prev", colors.blue)
-    button(b, l.collectionPageButtons.next, ("Next %d/%d >"):format(page, math.ceil(#cards.list / 16)), colors.blue)
+    if l.collectionPageButtons then
+        button(b, l.collectionPageButtons.prev, "< Prev", colors.blue)
+        button(b, l.collectionPageButtons.next, ("Next %d/%d >"):format(page, pages), colors.blue)
+    end
     local evo = cards.get(p.evolutionCardId)
     button(b, l.evolutionSlot, "Evo: " .. (evo and evo.name or "Select"), colors.purple)
     button(b, l.randomButton, "Random deck", colors.cyan, colors.black)
@@ -90,7 +113,7 @@ local function drawBattle(b, state, l)
     if state.phase == "countdown" then hint = "Starting in " .. math.ceil(state.countdown)
     elseif state.tiebreaker then hint = "Tiebreaker"
     elseif p.feedback then hint = p.feedback end
-    ui.centered(b, 2, util.truncate(hint or "", b.width), colors.yellow)
+    message(b, 2, hint)
     for i, z in ipairs(l.cards) do
         local id = p.hand[i]
         local card, evolved = Game.getActiveCardForPlayer(state, 1, id)
@@ -98,7 +121,8 @@ local function drawBattle(b, state, l)
             local cost = Game.getCardPlayCost(state, 1, id)
             local bg = i == p.selectedSlot and colors.blue or colors.gray
             local fg = p.emeralds + 0.0001 >= cost and colors.white or colors.lightGray
-            button(b, z, ("%g %s%s"):format(cost, evolved and "*" or "", card.name), bg, fg)
+            local mark = evolved and "*" or (i == p.selectedSlot and ">" or " ")
+            cardRow(b, z, card, cost, mark, bg, fg)
         end
     end
 end
@@ -116,13 +140,17 @@ function render.draw(screen, state)
     end
     pixelArena.invalidate(screen)
     if l.tooSmall then
-        ui.drawSizeWarning(b, 22, 17)
+        local y = math.max(1, math.floor(b.height / 2))
+        if b.width >= 16 and y > 1 then ui.centered(b, y - 1, "SCREEN TOO SMALL", colors.yellow) end
+        local size = ("%dx%d"):format(CARD_WIDTH, MIN_HEIGHT)
+        local hint = b.width >= #size + 5 and "NEED " .. size or size
+        ui.centered(b, y, hint:sub(1, b.width), colors.white)
     elseif state.phase == "lobby" then
         drawLobby(b, state, l)
     elseif state.phase == "result" then
         local result = state.winner == 1 and "Victory" or state.winner == 2 and "Bot wins" or "Draw"
         ui.centered(b, 3, result, state.winner == 1 and colors.lime or colors.yellow)
-        ui.centered(b, 5, util.truncate(state.resultReason or "", b.width), colors.lightGray)
+        message(b, 5, state.resultReason)
         ui.centered(b, 7, ("Towers  %d - %d"):format(state.players[1].towersDestroyed, state.players[2].towersDestroyed), colors.white)
         button(b, l.resultButtons.rematch, "Rematch", colors.green)
         button(b, l.resultButtons.deck, "Edit deck", colors.blue)

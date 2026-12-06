@@ -76,6 +76,82 @@ end
 local function screenHas(text)
     for _, row in pairs(rows) do if row:find(text, 1, true) then return true end end
 end
+-- Every rendered collection cell must name exactly the card its click selects.
+local cards = require("src.cards")
+local function zoneText(z)
+    return rows[z.y1]:sub(z.x1, z.x2)
+end
+local function noTildes()
+    assert(not screenHas("~"), "Pocket GUI contains a truncated label")
+end
+local function checkLabels(width, height)
+    w, h = width, height
+    rows = {}
+    local game = Game.new()
+    Game.setGameMode(game, "bot", 1)
+    local player = game.players[1]
+    local layout = render.layoutFor(screen)
+    assert(not layout.tooSmall)
+    for i, card in ipairs(cards.list) do
+        local slot = (i - 1) % #layout.collectionCards + 1
+        if slot == 1 and i > 1 then
+            local nextPage = layout.collectionPageButtons.next
+            Game.handleTouch(game, 1, nextPage.x1, nextPage.y1, layout)
+        end
+        local z = layout.collectionCards[slot]
+        render.draw(screen, game)
+        assert(zoneText(z):find(card.name, 1, true), ("Missing '%s' at %dx%d"):format(card.name, w, h))
+        noTildes()
+        Game.handleTouch(game, 1, z.x2, z.y2, layout)
+        assert(player.deck[1] == card.id)
+        render.draw(screen, game)
+        assert(zoneText(z):find(card.name, 1, true), "Selection hides the card name")
+        noTildes()
+        Game.handleTouch(game, 1, z.x1, z.y1, layout)
+    end
+    -- Widen on the last page. One page can now fit the entire catalog;
+    -- its first and last click must still resolve to the displayed cards.
+    w, h = 51, 23
+    local expanded = render.layoutFor(screen)
+    render.draw(screen, game)
+    assert(not expanded.collectionPageButtons)
+    for _, index in ipairs({1, #cards.list}) do
+        local z = expanded.collectionCards[index]
+        assert(zoneText(z):find(cards.list[index].name, 1, true))
+        Game.handleTouch(game, 1, z.x1, z.y1, expanded)
+        assert(player.deck[#player.deck] == cards.list[index].id)
+    end
+    w, h = width, height
+    Game.startCountdown(game)
+    for _ = 1, 30 do Game.update(game, 0.1) end
+    assert(game.phase == "battle")
+    for _, card in ipairs(cards.list) do
+        player.hand[1], player.evolutionCardId = card.id, nil
+        local function checkHand()
+            local active, evolved = Game.getActiveCardForPlayer(game, 1, card.id)
+            local cost = Game.getCardPlayCost(game, 1, card.id)
+            render.draw(screen, game)
+            local label = zoneText(layout.cards[1])
+            assert(label:find(active.name, 1, true) and label:find(("%gE"):format(cost), 1, true), label)
+            if evolved then assert(label:find("*", 1, true), label) end
+            noTildes()
+        end
+        checkHand()
+        if cards.hasEvolution(card.id) then
+            player.evolutionCardId = card.id
+            player.evolutionProgress = cards.evolutionCycles(card.id)
+            checkHand()
+        end
+    end
+    player.feedback = "Baby Ender Dragon SET AS EVOLUTION"
+    render.draw(screen, game)
+    local hint = (rows[2] .. " " .. rows[3]):gsub("%s+", " ")
+    assert(hint:find(player.feedback, 1, true), hint)
+end
+for _, size in ipairs({{26,20}, {22,14}, {23,17}, {43,20}, {44,20}, {51,23}}) do
+    checkLabels(size[1], size[2])
+end
+w, h = 26, 20
 printError = function(message) error(message, 0) end
 local events = coroutine.create(function()
     assert(state.gameMode == "bot" and state.botPlayerId == 2 and #state.players[2].deck == 8)
@@ -117,7 +193,7 @@ local events = coroutine.create(function()
     -- Resize down and back. Invisible targets must not consume input.
     w, h = 18, 12
     coroutine.yield("term_resize")
-    assert(screenHas("NEED 22x17"))
+    assert(screenHas("NEED 22x14"))
     click(render.layoutFor(screen).cards[1])
     assert(state.players[1].selectedSlot == nil)
     w, h = 26, 20

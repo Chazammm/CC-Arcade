@@ -123,6 +123,25 @@ function ui.writeText(buffer, x, y, text, fg, bg)
     end
 end
 
+function ui.wrapWords(text, maxWidth)
+    local lines = {}
+    local line = ""
+
+    for word in tostring(text or ""):gmatch("%S+") do
+        if line == "" then
+            line = word
+        elseif #line + 1 + #word <= maxWidth then
+            line = line .. " " .. word
+        else
+            table.insert(lines, line)
+            line = word
+        end
+    end
+
+    if line ~= "" then table.insert(lines, line) end
+    return lines
+end
+
 function ui.centered(buffer, y, text, fg, bg)
     local x = math.floor((buffer.width - #text) / 2) + 1
     ui.writeText(buffer, x, y, text, fg, bg)
