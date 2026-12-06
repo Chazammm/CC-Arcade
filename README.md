@@ -9,7 +9,7 @@ CC-Arcade turns an Advanced Noisy Pocket Computer into a touchscreen game consol
 Run these two commands in order. The installer needs HTTP access to GitHub. Launching `main` or rebooting a Pocket with the managed startup opens the arcade. `main royale` opens CC-Royale directly.
 
 ```text
-wget run https://raw.githubusercontent.com/Chazammm/CC-Minecraft-Royale/pocket-vs-bot/install.lua
+wget run https://raw.githubusercontent.com/Chazammm/CC-Arcade/pocket-vs-bot/install.lua
 main
 ```
 
@@ -381,7 +381,7 @@ One-time setup:
 
     report_sync setup
 
-Enter a **fine-grained GitHub personal access token** restricted to `Chazammm/CC-Minecraft-Royale` with **Contents: Read and write**. The token is stored only on the Minecraft computer at:
+Enter a **fine-grained GitHub personal access token** restricted to `Chazammm/CC-Arcade` with **Contents: Read and write**. The token is stored only on the Minecraft computer at:
 
     .cc_royale/github_token.txt
 
@@ -417,7 +417,7 @@ Battle music is shuffled and streamed as 48 kHz mono DFPWM from two immutable, c
 
 On the arena computer:
 
-    wget run https://raw.githubusercontent.com/Chazammm/CC-Minecraft-Royale/main/install.lua
+    wget run https://raw.githubusercontent.com/Chazammm/CC-Arcade/main/install.lua
 
 The bootstrap installer resolves its distribution branch once and pins the entire update to that
 single immutable commit SHA before downloading managed files. Every downloaded

@@ -1,5 +1,5 @@
 local OWNER = "Chazammm"
-local REPO = "CC-Minecraft-Royale"
+local REPO = "CC-Arcade"
 local BRANCH = "pocket-vs-bot"
 
 local files = {
