@@ -26,6 +26,12 @@ print(sum(os.path.getsize(f) for f in re.findall(r'"([^"]+)"', b) if os.path.exi
 EOF
 ```
 
+## Pocket Computer (Zielgerät)
+
+Siehe [10](10_pocket_computer.md): eigenes, schlankes Manifest (~549 kB für
+das Spiel), `mouse_click` statt `monitor_touch`, 26 × 20 Zeichen, ein
+Speaker für alles, keine Monitore.
+
 ## Syntax und Laufzeit
 
 - Nur Lua-5.2-Syntax. `luac5.2 -p` in der CI ist Pflicht (kein `//`, `&`,
