@@ -155,3 +155,10 @@ schema validation and defensively by the spawn copier.
 
 **Important:** Linux CI uses synthetic platform stubs; it cannot declare
 monitor, music playback or ATM10 server behavior hardware-verified.
+
+## Knowledge library
+
+- `docs/knowledge/` — German reference on CC: Tweaked 1.120.2 in ATM10 8.6:
+  versions/config, Cobalt Lua dialect, events and timers, APIs, monitors and
+  audio, Advanced Peripherals 0.8 and mod integrations, open-source libraries,
+  best practices, sources. Start at `docs/knowledge/README.md`.
