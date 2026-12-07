@@ -180,6 +180,9 @@ function game.draw(s, frame)
     arcade.text(frame,7,1,s.result or ("TNT flags "..s.flagsUsed.."/"..MINES),colors.yellow)
     local grid=boardLayout(frame)
     local box=arcade.canvas(frame,2,frame.height-3)
+    -- The canvas outlives a round. TNT caps also paint the pixel rows above
+    -- and below the field, which no tile stamp overwrites on a new field.
+    box:clear(colors.black)
     local pixelWidth,pixelHeight=grid.cw*2,grid.ch*3
     local labels={}
     for index=1,SIDE*SIDE do
