@@ -1,6 +1,20 @@
 local arcade = require("lib.arcade")
 local game = {width=40, height=32}
 
+-- Use spare terminal inks for the Naga alone. The fruit, courtyard and
+-- buttons retain the player's colours. The fallback runs on plain blitters.
+game.palette = {
+    [colors.purple] = 0x30472e,    -- shadow between the blocks
+    [colors.magenta] = 0x52753a,   -- mossy scales
+    [colors.cyan] = 0x91aa52,      -- olive highlights
+    [colors.pink] = 0x688071,      -- weathered spots
+    [colors.orange] = 0xc53546,    -- red iris
+}
+local fallbackInk = {
+    [colors.purple]=colors.brown, [colors.magenta]=colors.green,
+    [colors.cyan]=colors.lime, [colors.pink]=colors.lightGray, [colors.orange]=colors.red,
+}
+
 -- Positions are cells in the courtyard. The camera and artwork use three
 -- Pocket subpixels per cell, independently of the size of the terminal.
 local W, H, CELL = game.width, game.height, 3
@@ -37,7 +51,9 @@ local function reset(s)
     return s
 end
 
-function game.new() return reset({}) end
+function game.new(customPalette)
+    return reset({inkColumn=customPalette and 4 or 3})
+end
 game.keys = { [keys.up]=1, [keys.right]=2, [keys.down]=3, [keys.left]=4, [keys.space]="pause" }
 
 function game.input(s, action)
@@ -137,31 +153,99 @@ local function track(previous, head, window, world)
     return math.max(0, math.min(origin, world-window))
 end
 
-local function pixel(box, x, y, colour)
-    if x >= 1 and x <= box.width and y >= 1 and y <= box.height then
-        box.canvas[y][x] = colour
+-- Bake sparse stamps once. Coordinates and both colour variants are ready
+-- for the animation loop, including the fallback for plain blit terminals.
+local function bake(rows, sideRows)
+    local size = #rows
+    local inset = math.floor((CELL-size)/2)
+    local art = {first=inset, last=inset+size-1, {}, {}, {}, {}}
+    for direction = 1,4 do
+        local sideView = sideRows and (direction == 2 or direction == 4)
+        local pixels = sideView and sideRows or rows
+        for y, row in ipairs(pixels) do
+            assert(#row == size, "Expected square Naga artwork")
+            for x = 1, size do
+                local digit = tonumber(row:sub(x,x), 16)
+                if digit then
+                    local colour = 2^digit
+                    local u,v = x-1,y-1
+                    if sideView then
+                        if direction == 4 then u = size-1-u end
+                    elseif direction == 1 then u,v = size-1-u,size-1-v
+                    elseif direction == 2 then u,v = v,size-1-u
+                    elseif direction == 4 then u,v = size-1-v,u end
+                    local stamp = art[direction]
+                    stamp[#stamp+1] = {inset+u, inset+v, fallbackInk[colour] or colour, colour}
+                end
+            end
+        end
+    end
+    return art
+end
+
+-- Original Pocket interpretation of the Twilight Forest 1.21.1 textures.
+-- The front shows both eyes and the two long outer fangs. In profile the
+-- eye stays above the jaw even when reversing the direction of the sprite.
+local headArt = bake({
+    " a2222222a ",
+    "a292229229a",
+    "a229669222a",
+    "22aa222aa22",
+    "20811211802",
+    "20811211802",
+    "a22fffff22a",
+    "a00f00ff00a",
+    "a00fffff00a",
+    "aaf0ff0ffaa",
+    " aa22222aa ",
+}, {
+    "  aa2222aa ",
+    " a22992922a",
+    "a229222662a",
+    "a292222a222",
+    "a2292288112",
+    "aa222288112",
+    "aa2222aa112",
+    "a2aa2fffffa",
+    " aa200f0f00",
+    "  aa00fff00",
+    "   aa222a0 ",
+})
+local plateArt = bake({
+    " a222 ",
+    "a9922a",
+    "22966a",
+    "22262a",
+    "a222aa",
+    " aaaa ",
+})
+local jointArt = bake({" a ","a2a"," a "})
+local endArt = bake({"a22a","2992","a22a"," aaa"})
+local appleArt = bake({"   c55", "   c55", " eeeee", "e00eee", "eeeeee", " ee e "})
+
+local function sprite(box, x, y, art, direction, inkColumn)
+    if x+art.last < 1 or y+art.last < 1 or x+art.first > box.width or y+art.first > box.height then return end
+    for _, point in ipairs(art[direction or 3]) do
+        local px,py = x+point[1],y+point[2]
+        if px>=1 and py>=1 and px<=box.width and py<=box.height then
+            box.canvas[py][px]=point[inkColumn]
+        end
     end
 end
 
--- The head and fruit slightly overhang their cells. At Pocket scale
--- that gives the leaf, eye and paired fangs enough room to survive blitting.
-local headArt = {" d555 ", "d55544", "d55544", "d55fff", " d5000", "   00 "}
-local appleArt = {"   c55", "   c55", " eeeee", "e00eee", "eeeeee", " ee e "}
-local tailArt = {"  d","d55","  d"}
-local function sprite(box, x, y, art, direction)
-    local size = #art
-    local inset = math.floor((CELL-size)/2)
-    for row = 1, size do
-        for col = 1, size do
-            local digit = tonumber(art[row]:sub(col,col), 16)
-            if digit then
-                local u,v = col-1,row-1
-                if direction == 1 then u,v = v,size-1-u
-                elseif direction == 3 then u,v = size-1-v,u
-                elseif direction == 4 then u,v = size-1-u,size-1-v end
-                pixel(box, x+inset+u, y+inset+v, 2^digit)
-            end
-        end
+local function drawBody(s, box, x0, y0)
+    for i = #s.body, 2, -1 do
+        local x,y = segmentPosition(s, i)
+        local outgoing = s.body[i-1] - s.body[i]
+        local behind = s.body[i+1] or s.oldTail
+        local incoming = behind and s.body[i] - behind or outgoing
+        local toward = outgoing
+        if s.offset < CELL/2 and incoming ~= 0 then toward = incoming end
+        local facing = toward == -W and 1 or toward == W and 3 or toward == -1 and 4 or 2
+        local art = jointArt
+        if i == #s.body then art = endArt
+        elseif i%2 == 1 then art = plateArt end
+        sprite(box, x+x0, y+y0, art, facing, s.inkColumn)
     end
 end
 
@@ -181,31 +265,15 @@ local function paintWorld(s, box)
     if s.apple then
         local ax,ay = coords(s.apple)
         local x,y = x0+ax*CELL, y0+ay*CELL
-        sprite(box, x, y, appleArt)
+        sprite(box, x, y, appleArt, 3, s.inkColumn)
         if x+1 < 1 or x+1 > box.width or y+1 < 1 or y+1 > box.height then
             local horizontal = x < 1 and "<" or x+1 > box.width and ">" or ""
             local vertical = y < 1 and "^" or y+1 > box.height and "v" or ""
             bearing = horizontal .. vertical
         end
     end
-    for i = #s.body, 2, -1 do
-        local x,y = segmentPosition(s, i)
-        x,y = x+x0,y+y0
-        if x >= -1 and x <= box.width and y >= -1 and y <= box.height then
-            if i == #s.body then
-                local toward = s.body[i-1] - s.body[i]
-                local facing = toward == -W and 1 or toward == W and 3 or toward == -1 and 4 or 2
-                sprite(box, x, y, tailArt, facing)
-            else
-                for row = 0,2 do
-                    for col = 0,2 do pixel(box,x+col,y+row,colors.green) end
-                end
-                pixel(box,x+1,y+1,colors.lime)
-                pixel(box,x+1,y,colors.lime)
-            end
-        end
-    end
-    sprite(box, hx+x0, hy+y0, headArt, s.direction)
+    drawBody(s, box, x0, y0)
+    sprite(box, hx+x0, hy+y0, headArt, s.direction, s.inkColumn)
     box:render()
     return bearing
 end

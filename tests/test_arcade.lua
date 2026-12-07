@@ -119,6 +119,44 @@ local function drawNaga(state, frame, width, height)
     end
     return frame,table.concat(pixels)
 end
+-- Count the colours actually visible after PixelBox's two-ink reduction.
+-- Empty spaces paint only their background; semigraphics encode five bits.
+local function rasterInks(frame)
+    local counts = {}
+    for _, line in pairs(frame.blitRows) do
+        for x=1,#line[1] do
+            local bits = line[1]:byte(x)-128
+            local foreground = 0
+            if bits>=0 then
+                for bit=0,4 do foreground = foreground + math.floor(bits/2^bit)%2 end
+            end
+            local fg,bg = line[2]:sub(x,x),line[3]:sub(x,x)
+            counts[fg] = (counts[fg] or 0)+foreground
+            counts[bg] = (counts[bg] or 0)+6-foreground
+        end
+    end
+    return counts
+end
+local forward = {-W,1,W,-1}
+for _,custom in ipairs({true,false}) do
+    for direction=1,4 do
+        local pose=naga.new(custom)
+        pose.direction,pose.apple=direction,nil
+        for i=1,9 do pose.body[i]=start-(i-1)*forward[direction] end
+        for ox=0,1 do
+            for oy=0,2 do
+                pose.cameraX,pose.cameraY=32+ox,24+oy
+                local inks=rasterInks(drawNaga(pose,nil,26,20))
+                local eyes=custom and "1" or "e"
+                assert((inks[eyes] or 0)>=2 and (inks["0"] or 0)>=2,
+                    "Eyes and teeth must survive each terminal alignment")
+                local scales=custom and "2" or "d"
+                local seams=custom and "a" or "c"
+                assert(inks[scales]>0 and inks[seams]>0)
+            end
+        end
+    end
+end
 s=naga.new()
 s.apple=W*H
 naga.input(s,2)
@@ -146,7 +184,21 @@ assert(naga.swipe(1,0)==nil and naga.swipe(-3,0)==4 and naga.swipe(1,2)==3)
 local w,h,x,y = 26,20,1,1
 local rows, fgRows, bgRows = {},{},{}
 local function clear() rows,fgRows,bgRows={},{},{} end
+local paletteWrites, palette = 0, {}
+local function getPalette(c)
+    local rgb=palette[c] or {0.1,0.2,0.3}
+    return rgb[1],rgb[2],rgb[3]
+end
+local function setPalette(c,r,g,b)
+    if not g then
+        local packed=r
+        r,g,b=math.floor(packed/65536)%256/255, math.floor(packed/256)%256/255, packed%256/255
+    end
+    palette[c]={r,g,b}
+    paletteWrites=paletteWrites+1
+end
 local screen = {
+    getPaletteColor=getPalette, setPaletteColor=setPalette,
     getSize=function() return w,h end, isColor=function() return true end,
     setCursorBlink=function() end, setTextColor=function() end, setBackgroundColor=function() end,
     clear=clear, setCursorPos=function(a,b) x,y=a,b end,
@@ -216,7 +268,9 @@ local events=coroutine.create(function()
     assert(labelled==10, "All ten TNT blocks must carry the readable TNT band")
     capture("mines")
     tapLabel("Menu")
+    assert(paletteWrites==0, "Other games must retain the terminal palette")
     tapLabel("Naga Snake")
+    assert(paletteWrites==5 and getPalette(colors.purple)~=0.1)
     coroutine.yield("mouse_click",1,13,10)
     coroutine.yield("mouse_drag",1,14,10)
     assert(position("Swipe/Arrows"), "Short touch jitter must not start a run")
@@ -239,6 +293,10 @@ local events=coroutine.create(function()
     assert(position("Paused") and not timers[serial])
     coroutine.yield("key",keys.q)
     assert(position("CC-ARCADE"))
+    for c in pairs(naga.palette) do
+        local r,g,b=getPalette(c)
+        assert(r==0.1 and g==0.2 and b==0.3, "Restore the player palette on exit")
+    end
     tapLabel("Minesweeper")
     assert(position("TNT flags 0/10"))
     coroutine.yield("terminate")
@@ -250,5 +308,10 @@ os.pullEventRaw=function()
 end
 dofile("main.lua")
 shell=root
+local arcade=require("lib.arcade")
+local broken={palette=naga.palette, new=function() return {} end,
+    draw=function() error("test drawing failure") end}
+assert(not pcall(arcade.run,screen,broken))
+for c in pairs(naga.palette) do assert(getPalette(c)==0.1, "Restore palette after a failed draw") end
 assert(not next(rows),"Shell was not cleared")
 print("Arcade launch, return, touch, resizing, timers, Minesweeper and Naga passed")

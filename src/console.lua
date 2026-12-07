@@ -15,7 +15,7 @@ local games = {
     },
     {
         title = "Naga Snake", colour = colors.green,
-        icon = {"dd55dd","445544","4d55d4","d0ff0d","d0ff0d","dd66dd"},
+        icon = {"cd55dc","dd5ddd","ee55ee","eeffee","00ff00","d0dd0d"},
         play = function(screen) arcade.run(screen, require("games.naga")) end,
     },
 }

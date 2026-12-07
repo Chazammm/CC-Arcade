@@ -85,8 +85,8 @@ local function hit(frame, x, y)
     end
 end
 
-function arcade.run(screen, game)
-    local state = game.new()
+local function run(screen, game, customPalette)
+    local state = game.new(customPalette)
     local frame, timer, timerStart, swipeX, swipeY
     local dirty = true
     local function cancelTimer()
@@ -151,6 +151,25 @@ function arcade.run(screen, game)
             dirty = redraw ~= false
         end
     end
+end
+
+function arcade.run(screen, game)
+    if not game.palette or not screen.getPaletteColor or not screen.setPaletteColor then
+        return run(screen, game)
+    end
+    local saved = {}
+    local ok, result = pcall(function()
+        for colour, rgb in pairs(game.palette) do
+            saved[colour] = {screen.getPaletteColor(colour)}
+            screen.setPaletteColor(colour, rgb)
+        end
+        return run(screen, game, true)
+    end)
+    for colour, rgb in pairs(saved) do
+        screen.setPaletteColor(colour, rgb[1], rgb[2], rgb[3])
+    end
+    if not ok then error(result, 0) end
+    return result
 end
 
 return arcade

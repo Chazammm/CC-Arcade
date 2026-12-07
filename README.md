@@ -19,6 +19,8 @@ main
 | **Minesweeper** | Clear the 54 safe blocks in an 8×8 field containing ten TNT blocks. Tap **Dig mode** to switch to flags. Right-click also toggles a flag. The first dig opens a safe area. In Dig mode, tap an open number when its flag count matches to uncover the remaining neighbours. Exposed red TNT blocks have a white lettered band on the standard Pocket. |
 | **Naga Snake** | Guide the Twilight Forest Naga through a 40×32 courtyard to eat red apples. Swipe on the field, tap a bottom arrow, or use the keyboard arrows. The camera follows as you approach the edge of the view. Arrows beside the score point toward an off-screen apple. Each apple grows the serpent and speeds it up. Only the outer wall and your own body end the round. Fill the courtyard to win. |
 
+The Pocket Naga has a square moss-green head, red eyes, pale fangs and jointed blocks with mottled scales. [Pocket front and side views](docs/naga-pocket.png) · [Twilight Forest head reference](https://github.com/TeamTwilight/twilightforest/blob/1.21.1/src/main/resources/assets/twilightforest/textures/entity/nagahead.png) · [Segment reference](https://github.com/TeamTwilight/twilightforest/blob/1.21.1/src/main/resources/assets/twilightforest/textures/entity/nagasegment.png)
+
 Tap **Menu** or press **Q** to return to the launcher. **Exit to shell** closes it. The Pocket layout supports 22×14 and larger. Both new games use original Lua rules and original pixel art.
 
 For the verified ATM10 8.6 package versions, reusable Lua library and notes on writing the next game, see the [ComputerCraft game development guide](docs/ARCADE_DEVELOPMENT.md).
