@@ -112,73 +112,124 @@ local function drawNaga(state, frame, width, height)
     frame.actions = {}
     naga.draw(state,frame)
     local pixels = {}
-    for y=2,height-2 do
-        local line = assert(frame.blitRows[y], "Court must reach both screen edges")
-        assert(#line[1]==width)
-        pixels[#pixels+1] = table.concat(line)
+    for y=frame.canvasTop,frame.canvasTop+frame.arcadeBox.term_height-1 do
+        local line=assert(frame.blitRows[y],"Missing board row")
+        pixels[#pixels+1]=table.concat(line)
     end
     return frame,table.concat(pixels)
 end
--- Count the colours actually visible after PixelBox's two-ink reduction.
--- Empty spaces paint only their background; semigraphics encode five bits.
-local function rasterInks(frame)
-    local counts = {}
-    for _, line in pairs(frame.blitRows) do
-        for x=1,#line[1] do
-            local bits = line[1]:byte(x)-128
-            local foreground = 0
-            if bits>=0 then
-                for bit=0,4 do foreground = foreground + math.floor(bits/2^bit)%2 end
-            end
-            local fg,bg = line[2]:sub(x,x),line[3]:sub(x,x)
-            counts[fg] = (counts[fg] or 0)+foreground
-            counts[bg] = (counts[bg] or 0)+6-foreground
-        end
-    end
-    return counts
+
+-- Read what a Pocket actually displays, after the two-ink encoding.
+local function displayed(frame, px, py)
+    local line=frame.blitRows[frame.canvasTop+math.floor((py-1)/3)]
+    local col=1+math.floor((px-1)/2)
+    local bits=line[1]:byte(col)-128
+    local offset=(py-1)%3*2+(px-1)%2
+    local foreground=bits>=0 and offset<5 and math.floor(bits/2^offset)%2==1
+    return line[foreground and 2 or 3]:sub(col,col)
 end
-local forward = {-W,1,W,-1}
-for _,custom in ipairs({true,false}) do
-    for direction=1,4 do
-        local pose=naga.new(custom)
-        pose.direction,pose.apple=direction,nil
-        for i=1,9 do pose.body[i]=start-(i-1)*forward[direction] end
-        for ox=0,1 do
-            for oy=0,2 do
-                pose.cameraX,pose.cameraY=32+ox,24+oy
-                local inks=rasterInks(drawNaga(pose,nil,26,20))
-                local eyes=custom and "1" or "e"
-                assert((inks[eyes] or 0)>=2 and (inks["0"] or 0)>=2,
-                    "Eyes and teeth must survive each terminal alignment")
-                local scales=custom and "2" or "d"
-                local seams=custom and "a" or "c"
-                assert(inks[scales]>0 and inks[seams]>0)
+
+-- Check adjacent mines and the last row after conversion to terminal glyphs.
+local mineFace=mines.new(true)
+mineFace.result,mineFace.mines="Hit TNT",{[1]=true,[2]=true,[9]=true,[10]=true,[64]=true}
+local redInk={e=true, ["2"]=true, ["6"]=true}
+for _,size in ipairs({{26,20},{22,14}}) do
+    local f=ui.newBuffer(size[1],size[2],colors.white,colors.black)
+    f.actions={}
+    mines.draw(mineFace,f)
+    for _,zone in ipairs(f.actions) do
+        if mineFace.mines[zone.id] then
+            local x=(zone.x-1)*2+1
+            local top=(zone.y-f.canvasTop)*3+1
+            if zone.h==2 then
+                local band=f.blitRows[zone.y+1]
+                assert(band[1]:sub(zone.x,zone.x+2)=="TNT")
+                assert(band[2]:sub(zone.x,zone.x+2)=="fff" and band[3]:sub(zone.x,zone.x+2)=="000")
+                for px=x,x+2*zone.w-1 do
+                    assert(redInk[displayed(f,px,top+2)],"TNT lost its red cap")
+                    assert(redInk[displayed(f,px,top+6)],"TNT lost its red lower edge")
+                end
+            else
+                for px=x,x+2*zone.w-1 do
+                    assert(displayed(f,px,top)=="e" and displayed(f,px,top+1)=="0"
+                        and displayed(f,px,top+2)=="e","Compact TNT lost its three bands")
+                end
             end
         end
     end
+end
+
+local function showsApple(frame,index)
+    local grid=frame.arcadeBox.courtGrid
+    local x,y=(index-1)%W,math.floor((index-1)/W)
+    for py=grid.y[y],grid.y[y+1]-1 do
+        for px=grid.x[x],grid.x[x+1]-1 do
+            if displayed(frame,px,py)=="e" then return true end
+        end
+    end
+    return false
+end
+
+local deltas={-W,1,W,-1}
+for direction,delta in ipairs(deltas) do
+    local bite=naga.new(true)
+    bite.body={start,start-delta,start-2*delta}
+    bite.apple,bite.direction=start+delta,direction
+    naga.input(bite,direction)
+    for i=1,5 do
+        naga.tick(bite,0.05)
+        assert(bite.apple==start+delta and bite.body[1]==start and #bite.body==3 and bite.score==0,
+            "An approaching head cannot eat the fruit early")
+    end
+    local frame=drawNaga(bite,nil,26,20)
+    assert(showsApple(frame,start+delta),"Fruit must remain visible through the approach")
+    naga.input(bite,"pause")
+    naga.tick(bite,1)
+    assert(bite.apple==start+delta and bite.score==0)
+    naga.input(bite,"pause")
+    naga.tick(bite,0.05)
+    assert(bite.body[1]==start+delta and bite.score==1 and #bite.body==4)
+    for _,part in ipairs(bite.body) do assert(part~=bite.apple) end
+    frame=drawNaga(bite,frame,26,20)
+    assert(not showsApple(frame,start+delta) and showsApple(frame,bite.apple),
+        "The old fruit disappears and its replacement becomes visible on the scoring frame")
+    naga.tick(bite,0.05)
+    assert(bite.score==1 and #bite.body==4,"A bite must count exactly once")
+
+    local miss=naga.new()
+    miss.direction,miss.phase=direction,"playing"
+    miss.body={start,start-delta}
+    miss.apple=start+delta+(math.abs(delta)==1 and W or 1)
+    naga.step(miss)
+    assert(miss.score==0 and #miss.body==2,"A neighbouring lane is not a bite")
+end
+
+s=naga.new(true)
+s.phase,s.apple="playing",W*H
+for _,size in ipairs({{22,14},{26,20},{45,27},{90,60}}) do
+    local frame=drawNaga(s,nil,size[1],size[2])
+    local grid=frame.arcadeBox.courtGrid
+    local bx,by=grid.x[0],grid.y[0]
+    assert(bx>=2 and by>=2 and grid.x[W]<=frame.arcadeBox.width and grid.y[H]<=frame.arcadeBox.height)
+    for i=1,W do assert(grid.x[i]>grid.x[i-1]) end
+    for i=1,H do assert(grid.y[i]>grid.y[i-1]) end
+    local anchor=grid.x[W]
+    for _,index in ipairs({1,2,W-1,W,W+1,W*H-W+1,W*H-1,W*H}) do
+        s.apple=index
+        frame=drawNaga(s,frame,size[1],size[2])
+        assert(frame.arcadeBox.courtGrid.x[W]==anchor and frame.arcadeBox.courtGrid.y[0]==by)
+        assert(showsApple(frame,index),"A corner or edge apple disappeared from the fitted board")
+    end
+    local index=s.body[1]
+    naga.tick(s,0.05)
+    frame=drawNaga(s,frame,size[1],size[2])
+    assert(s.body[1]==index and frame.arcadeBox.courtGrid.x[0]==bx)
 end
 s=naga.new()
-s.apple=W*H
 naga.input(s,2)
-local frame,image = drawNaga(s,nil,26,20)
-local cameraStart = s.cameraX
-local seen = {[image]=true}
-for i=1,5 do
-    naga.tick(s,0.05)
-    frame,image = drawNaga(s,frame,26,20)
-    seen[image]=true
-end
-local images=0
-for _ in pairs(seen) do images=images+1 end
-assert(images>=4 and s.body[1]==start+1, "Cell movement needs visible intermediate positions")
 local oldPosition=s.body[1]
 naga.tick(s,10)
 assert(s.body[1]-oldPosition<=1, "A lag spike cannot skip multiple cells")
-for i=1,36 do naga.tick(s,0.05);frame=drawNaga(s,frame,26,20) end
-assert(s.cameraX>cameraStart and s.phase=="playing")
-local beforeResize=s.body[1]
-frame=drawNaga(s,frame,22,14)
-assert(s.body[1]==beforeResize and s.apple==W*H, "Resize changed the court")
 assert(naga.swipe(1,0)==nil and naga.swipe(-3,0)==4 and naga.swipe(1,2)==3)
 
 local w,h,x,y = 26,20,1,1
@@ -257,7 +308,7 @@ local events=coroutine.create(function()
         end
     end
     local labelled=0
-    for line=3,18 do
+    for line=2,18 do
         for col=2,23,3 do
             if rows[line]:sub(col,col+2)=="TNT" then
                 assert(fgRows[line]:sub(col,col+2)=="fff" and bgRows[line]:sub(col,col+2)=="000")
@@ -268,9 +319,10 @@ local events=coroutine.create(function()
     assert(labelled==10, "All ten TNT blocks must carry the readable TNT band")
     capture("mines")
     tapLabel("Menu")
-    assert(paletteWrites==0, "Other games must retain the terminal palette")
+    for c in pairs(mines.palette) do assert(getPalette(c)==0.1) end
+    local writesBeforeNaga=paletteWrites
     tapLabel("Naga Snake")
-    assert(paletteWrites==5 and getPalette(colors.purple)~=0.1)
+    assert(paletteWrites==writesBeforeNaga+6 and getPalette(colors.purple)~=0.1)
     coroutine.yield("mouse_click",1,13,10)
     coroutine.yield("mouse_drag",1,14,10)
     assert(position("Swipe/Arrows"), "Short touch jitter must not start a run")
