@@ -82,6 +82,36 @@ local VERSION_FILE = ".cc_royale_version"
 -- When removing a shipped file in a future release, add its exact old path here.
 local RETIRED_MANAGED_FILES = {}
 
+-- Pocket profile: a pocket computer only runs the arcade launcher, CC-Royale
+-- vs Bot (src.pocket_render), Minesweeper and Naga. These desktop-only files
+-- (developer/benchmark/report tools, the admin sandbox and the monitor
+-- renderer) are never loaded there, so they are not downloaded on a pocket.
+-- That frees roughly a third of the 1 MB pocket disk. Arena computers keep
+-- receiving the complete list above.
+local DESKTOP_ONLY_FILES = {
+  ["admin.lua"] = true,
+  ["src/admin_render.lua"] = true,
+  ["src/render.lua"] = true,
+  ["src/diagnostics.lua"] = true,
+  ["src/mechanics_audit.lua"] = true,
+  ["src/version.lua"] = true,
+  ["src/frog_worm_mechanics.lua"] = true,
+  ["src/breeze_sheep_mechanics.lua"] = true,
+  ["src/four_mob_mechanics.lua"] = true,
+  ["src/benchmark_utils.lua"] = true,
+  ["src/report_output.lua"] = true,
+  ["src/headless_match.lua"] = true,
+  ["src/report_sync.lua"] = true,
+  ["diagnose.lua"] = true,
+  ["simulate.lua"] = true,
+  ["compare.lua"] = true,
+  ["evo_compare.lua"] = true,
+  ["mechanics_test.lua"] = true,
+  ["audit_matches.lua"] = true,
+  ["report_sync.lua"] = true,
+}
+local POCKET_PROFILE = pocket ~= nil
+
 local HTTP_TIMEOUT = 15
 local STARTUP_MARKER = "-- CC-MINECRAFT-ROYALE-MANAGED-STARTUP"
 
@@ -178,8 +208,12 @@ local function isSafeManagedPath(path)
 end
 
 local function safeStalePath(path, currentManagedSet)
+  -- Desktop-only files count as retired on a pocket: an older full install
+  -- placed them there, and they are exact project-owned paths.
+  local retired = RETIRED_MANAGED_FILES[path] == true
+    or (POCKET_PROFILE and DESKTOP_ONLY_FILES[path] == true)
   return isSafeManagedPath(path)
-    and RETIRED_MANAGED_FILES[path] == true
+    and retired
     and not currentManagedSet[path]
 end
 
@@ -222,6 +256,7 @@ local managedStartup = existingStartup ~= nil
 local preserveCustomStartup = existingStartup ~= nil and not managedStartup
 
 local function shouldApply(path)
+  if POCKET_PROFILE and DESKTOP_ONLY_FILES[path] then return false end
   return path ~= "startup.lua" or not preserveCustomStartup
 end
 
@@ -352,6 +387,9 @@ end
 
 print("CC-Arcade installer")
 print("--------------------------------")
+if POCKET_PROFILE then
+  print("Pocket profile: skipping desktop-only tools.")
+end
 
 if not http then
   error("HTTP API is disabled on this server/client.", 0)
@@ -583,6 +621,13 @@ end
 print("")
 print(("Install complete. Updated %d files."):format(appliedCount))
 print("Installed commit: " .. targetSha:sub(1, 12))
+
+if POCKET_PROFILE then
+  print("Play: main   (CC-Royale vs Bot, Minesweeper, Naga Snake)")
+  print("Battle music: streamed + shuffled from GitHub during matches")
+  print("Dev/benchmark tools: install on a regular computer")
+  return
+end
 
 local mechanicsVersion = "unknown"
 if safeExists("mechanics_test.lua") then
