@@ -1,8 +1,31 @@
-# CC-Minecraft Royale
+# CC-Arcade
 
-A Clash-Royale-inspired 1v1 arena game for CC:Tweaked / ATM10, designed for two synchronized Advanced Monitor walls.
+CC-Arcade turns an Advanced Noisy Pocket Computer into a touchscreen game console. On boot, tap **CC-Royale**, **Minesweeper** or **Naga Snake**. The two-monitor arena computer starts CC-Royale directly.
 
-## Current hardware target
+![CC-Arcade menu, block Minesweeper and Naga Snake on the 26×20 Pocket terminal](docs/arcade-preview.png)
+
+## Install on the Pocket
+
+Run these two commands in order. The installer needs HTTP access to GitHub. Launching `main` or rebooting a Pocket with the managed startup opens the arcade. `main royale` opens CC-Royale directly.
+
+```text
+wget run https://raw.githubusercontent.com/Chazammm/CC-Arcade/pocket-vs-bot/install.lua
+main
+```
+
+| Game | How to play |
+| --- | --- |
+| **CC-Royale** | Choose eight cards and tap **Play VS BOT**. A purple `[EVO]` identifies cards with an Evolution. **Evo** equips one from your deck. Tap a hand card, then its destination. **Menu** leaves the match. The rear speaker plays sound effects and streamed music. |
+| **Minesweeper** | Clear the 54 safe blocks in an 8×8 field containing ten TNT blocks. Tap **Dig mode** to switch to flags. Right-click also toggles a flag. The first dig opens a safe area. In Dig mode, tap an open number when its flag count matches to uncover the remaining neighbours. On the standard Pocket, each TNT block has a shaded red cap, a white band marked **TNT**, and a red lower edge. |
+| **Naga Snake** | Guide the Twilight Forest Naga through a 40×32 courtyard to eat red apples. Swipe on the field, tap a bottom arrow, or use the keyboard arrows. The entire courtyard stays in view, including all four walls and the apple. When the head enters the apple’s square, you gain one point and one segment. Each apple also speeds up the Naga. Only the outer wall and your own body end the round. Fill the courtyard to win. |
+
+The Pocket uses a bright head and darker green segments so you can follow the Naga at this scale. Its portrait shows the red eyes and pale fangs. Larger terminals have room for more detail in each segment. [Pocket view before and after a bite](docs/naga-pocket.png) · [Twilight Forest head reference](https://github.com/TeamTwilight/twilightforest/blob/1.21.1/src/main/resources/assets/twilightforest/textures/entity/nagahead.png) · [Segment reference](https://github.com/TeamTwilight/twilightforest/blob/1.21.1/src/main/resources/assets/twilightforest/textures/entity/nagasegment.png)
+
+Tap **Menu** or press **Q** to return to the launcher. **Exit to shell** closes it. The Pocket layout supports 22×14 and larger. Both new games use original Lua rules and original pixel art.
+
+For the verified ATM10 8.6 package versions, reusable Lua library and notes on writing the next game, see the [ComputerCraft game development guide](docs/ARCADE_DEVELOPMENT.md).
+
+## Arena computer hardware
 
 - 1 Advanced Computer
 - 2 separate **3x4 Advanced Monitor** walls
@@ -360,7 +383,7 @@ One-time setup:
 
     report_sync setup
 
-Enter a **fine-grained GitHub personal access token** restricted to `Chazammm/CC-Minecraft-Royale` with **Contents: Read and write**. The token is stored only on the Minecraft computer at:
+Enter a **fine-grained GitHub personal access token** restricted to `Chazammm/CC-Arcade` with **Contents: Read and write**. The token is stored only on the Minecraft computer at:
 
     .cc_royale/github_token.txt
 
@@ -396,9 +419,9 @@ Battle music is shuffled and streamed as 48 kHz mono DFPWM from two immutable, c
 
 On the arena computer:
 
-    wget run https://raw.githubusercontent.com/Chazammm/CC-Minecraft-Royale/main/install.lua
+    wget run https://raw.githubusercontent.com/Chazammm/CC-Arcade/main/install.lua
 
-The bootstrap installer resolves `main` once and pins the entire update to that
+The bootstrap installer resolves its distribution branch once and pins the entire update to that
 single immutable commit SHA before downloading managed files. Every downloaded
 Lua file is syntax-checked before the first live write. The installer keeps a
 small recovery marker during the apply phase, preserves unrelated custom

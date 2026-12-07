@@ -455,22 +455,15 @@ end
 
 local COLLECTION_PAGE_SIZE = 16
 
-local function collectionPageCount()
-    return math.max(1, math.ceil(#cards.list / COLLECTION_PAGE_SIZE))
-end
-
 local function collectionCardOnPage(player, slot)
-    local pages = collectionPageCount()
-    local page = math.max(1, math.min(pages, player.collectionPage or 1))
-    local index = (page - 1) * COLLECTION_PAGE_SIZE + slot
-    return cards.list[index]
+    local _, _, offset = cards.collectionPage(player.collectionPage, COLLECTION_PAGE_SIZE)
+    return cards.list[offset + slot]
 end
 
 local function drawCollectionPager(buffer, player, layout)
-    local pages = collectionPageCount()
+    local page, pages = cards.collectionPage(player.collectionPage, COLLECTION_PAGE_SIZE)
     if pages <= 1 then return end
 
-    local page = math.max(1, math.min(pages, player.collectionPage or 1))
     drawButton(buffer, layout.collectionPageButtons.prev, "< PREV", false)
     drawButton(
         buffer,
@@ -699,25 +692,6 @@ local function drawEvolutionSlot(buffer, zone, player, enabled)
         colors.lightGray,
         bg
     )
-end
-
-local function wrapWords(text, maxWidth)
-    local lines = {}
-    local line = ""
-
-    for word in tostring(text or ""):gmatch("%S+") do
-        if line == "" then
-            line = word
-        elseif #line + 1 + #word <= maxWidth then
-            line = line .. " " .. word
-        else
-            table.insert(lines, line)
-            line = word
-        end
-    end
-
-    if line ~= "" then table.insert(lines, line) end
-    return lines
 end
 
 local function numberText(value, decimals)
@@ -1106,7 +1080,7 @@ local function drawCardInfoScreen(buffer, state, playerId, layout)
                 colors.black
             )
 
-            local descriptionLines = wrapWords(info.description or "", buffer.width - 4)
+            local descriptionLines = uiBuffer.wrapWords(info.description or "", buffer.width - 4)
             local y = 29
             for i = 1, math.min(2, #descriptionLines) do
                 writeText(buffer, 3, y, descriptionLines[i], colors.white, colors.black)
@@ -1162,7 +1136,7 @@ local function drawCardInfoScreen(buffer, state, playerId, layout)
             tacticalY = tacticalY + 1
 
             if evo.description then
-                local evoLines = wrapWords(evo.description, buffer.width - 4)
+                local evoLines = uiBuffer.wrapWords(evo.description, buffer.width - 4)
                 for i = 1, math.min(2, #evoLines) do
                     writeText(
                         buffer,
@@ -1191,7 +1165,7 @@ local function drawCardInfoScreen(buffer, state, playerId, layout)
         local statBottom = layout.readyButton.y1 - 2
 
         for _, line in ipairs(infoStatLines(selected)) do
-            local wrapped = wrapWords(line, buffer.width - 4)
+            local wrapped = uiBuffer.wrapWords(line, buffer.width - 4)
             for _, wrappedLine in ipairs(wrapped) do
                 if statY > statBottom then break end
                 writeText(

@@ -15,7 +15,7 @@ The GitHub token is never stored in this repository. It is kept locally on the C
 ## Baseline archive and automated retention
 
 All reports and source tests as of the PR #13 merge are preserved on
-[archive/reports-pre-retention-20261013](https://github.com/Chazammm/CC-Minecraft-Royale/tree/archive/reports-pre-retention-20261013),
+[archive/reports-pre-retention-20261013](https://github.com/Chazammm/CC-Arcade/tree/archive/reports-pre-retention-20261013),
 anchored to commit `426511c886ac7d019354ecca04d42ea99a31072d`.
 **Do not move or delete the archive branch.**
 

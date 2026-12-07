@@ -106,7 +106,7 @@ do
     fs = mock
     http = {
         get = function(options)
-            if options.url:find("/commits/main", 1, true) then
+            if options.url:find("/commits/pocket-vs-bot", 1, true) then
                 return {getResponseCode=function() return 200 end,
                     readAll=function() return '{"sha":"abcdefghij12345"}' end,
                     close=function() end}

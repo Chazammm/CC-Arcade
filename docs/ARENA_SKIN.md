@@ -47,7 +47,7 @@ checks. Physical CC:Tweaked/ATM10 display quality and throughput remain untested
 After merge, update the arena computer using the normal installer:
 
 ```text
-wget run https://raw.githubusercontent.com/Chazammm/CC-Minecraft-Royale/main/install.lua
+wget run https://raw.githubusercontent.com/Chazammm/CC-Arcade/main/install.lua
 diagnose
 main
 ```

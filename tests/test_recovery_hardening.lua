@@ -252,7 +252,7 @@ do
 
     http = {
         get = function(url)
-            if tostring(url):find("/commits/main", 1, true) then
+            if tostring(url):find("/commits/pocket-vs-bot", 1, true) then
                 return response('{"sha":"abcdef1234567890"}')
             end
             return response("return {}\n")

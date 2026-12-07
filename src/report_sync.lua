@@ -1,7 +1,7 @@
 local M = {}
 
 local OWNER = "Chazammm"
-local REPO = "CC-Minecraft-Royale"
+local REPO = "CC-Arcade"
 local BRANCH = "main"
 
 local TOKEN_DIR = ".cc_royale"
@@ -162,7 +162,7 @@ local function apiHeaders(token)
         ["Accept"] = "application/vnd.github+json",
         ["Authorization"] = "Bearer " .. token,
         ["X-GitHub-Api-Version"] = "2022-11-28",
-        ["User-Agent"] = "CC-Minecraft-Royale-report-sync",
+        ["User-Agent"] = "CC-Arcade-report-sync",
     }
 end
 
@@ -208,7 +208,7 @@ local function githubWrite(token, method, url, payload)
             ["Accept"] = "application/vnd.github+json",
             ["Authorization"] = "Bearer " .. token,
             ["X-GitHub-Api-Version"] = "2022-11-28",
-            ["User-Agent"] = "CC-Minecraft-Royale-report-sync",
+            ["User-Agent"] = "CC-Arcade-report-sync",
             ["Content-Type"] = "application/json",
         },
         method = method,

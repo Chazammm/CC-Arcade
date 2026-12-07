@@ -23,6 +23,20 @@ end
 
 line()
 
+if pocket then
+  local ok, hw = pcall(hardware.init, true)
+  if not ok then
+    print("Pocket hardware validation: FAILED")
+    print(tostring(hw))
+    return
+  end
+  local w, h = hw.monitors[1].getSize()
+  print(("Pocket screen: %dx%d"):format(w, h))
+  print(hw.speaker and "Speaker upgrade: back" or "Speaker upgrade: absent")
+  print("Run main for Pocket VS BOT.")
+  return
+end
+
 local monitors = { peripheral.find("monitor") }
 print("Monitors found: " .. tostring(#monitors))
 

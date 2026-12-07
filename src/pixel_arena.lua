@@ -621,6 +621,7 @@ local function getSurface(monitor, rect)
         or cached.y ~= rect.y1
         or cached.w ~= w
         or cached.h ~= h
+        or cached.compactSprites ~= rect.compactSprites
     then
         local win = window.create(monitor, rect.x1, rect.y1, w, h, true)
         win.setBackgroundColor(colors.black)
@@ -635,6 +636,15 @@ local function getSurface(monitor, rect)
             box = pixelbox.new(win, colors.green),
             lastBlitLines = {},
         }
+
+        cached.compactSprites = rect.compactSprites
+        if rect.compactSprites then
+            -- Draw native sprites and effects at twice the Pocket viewport's
+            -- resolution. Only the downsampled surface writes to the terminal.
+            cached.scene = pixelbox.new({
+                getSize = function() return w * 2, h * 2 end,
+            }, colors.green)
+        end
 
         -- PixelBox still calculates the exact same image every frame, but
         -- unchanged text rows need not be transmitted to the monitor again.
@@ -661,7 +671,7 @@ local function getSurface(monitor, rect)
         cache[monitor] = cached
     end
 
-    return cached.box, cached
+    return cached.scene or cached.box, cached
 end
 
 local function put(box, x, y, color)
@@ -1401,7 +1411,17 @@ function pixelArena.invalidate(monitor)
 end
 
 local function renderFrame(box, cached)
-    local ok, err = pcall(box.render, box)
+    local output = cached.box
+    if cached.scene then
+        for y = 1, output.height do
+            local source = box.canvas[2 * y]
+            local row = output.canvas[y]
+            for x = 1, output.width do
+                row[x] = source[2 * x]
+            end
+        end
+    end
+    local ok, err = pcall(output.render, output)
     if not ok then
         -- Failed physical writes never acknowledge the cached logical image.
         -- Retry the complete image on the next render, even if it is static.

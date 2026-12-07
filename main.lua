@@ -4,14 +4,20 @@ if fs and fs.exists and fs.exists(".cc_royale_installing") then
     error("CC-Minecraft Royale update incomplete: rerun install.lua before launching", 0)
 end
 
+if pocket and (...) ~= "royale" then
+    require("src.console").run()
+    return
+end
+
 local config = require("config")
 local hardware = require("src.hardware")
 local Game = require("src.game")
-local render = require("src.render")
+local pocketMode = pocket ~= nil
+local render = pocketMode and require("src.pocket_render") or require("src.render")
 local Bot = require("src.bot")
 local Music = require("src.music")
 
-local hw = hardware.init()
+local hw = hardware.init(pocketMode)
 
 local state = Game.new(function(name, volume, pitch)
     hardware.playSound(hw, name, volume, pitch)
@@ -100,7 +106,7 @@ local function syncBot()
 end
 
 local function syncMusic()
-    if state.phase == "battle" and previousMusicPhase ~= "battle" then
+    if state.phase == "battle" and not music.active and (music.available or previousMusicPhase ~= "battle") then
         if not config.MUSIC or config.MUSIC.enabled ~= false then
             Music.start(music)
         end
@@ -137,7 +143,7 @@ end
 
 local function redraw()
     local firstError = nil
-    for playerId = 1, 2 do
+    for playerId = 1, #hw.monitors do
         local ok, err = pcall(
             render.draw,
             hw.monitors[playerId],
@@ -160,7 +166,7 @@ local function redraw()
 end
 
 local function refreshHardware()
-    local ok, refreshed = pcall(hardware.init)
+    local ok, refreshed = pcall(hardware.init, pocketMode)
     if not ok or not refreshed then
         reportRenderError(ok and "hardware rediscovery failed" or refreshed)
         return false
@@ -170,6 +176,7 @@ local function refreshHardware()
     music.speaker = hw.musicSpeaker
     music.speakerName = hw.musicSpeakerName
     Music.refreshAvailability(music)
+    syncMusic()
     return true
 end
 
@@ -182,6 +189,10 @@ local lastTick = nowSeconds()
 local tickAccumulator = 0
 local MAX_CATCHUP_STEPS = 5
 
+if pocketMode then
+    Game.setGameMode(state, "bot", 1)
+    syncBot()
+end
 redraw()
 
 while true do
@@ -190,35 +201,40 @@ while true do
 
     Music.handleEvent(music, event)
 
-    if name == "terminate" then
-        Music.stop(music, true)
-        hardware.clear(hw)
+    if name == "terminate" or (pocketMode and name == "key" and event[2] == keys.q) then
         break
 
-    elseif name == "monitor_touch" then
-        local monitorName = event[2]
+    elseif (pocketMode and name == "mouse_click" and event[2] == 1)
+        or (not pocketMode and name == "monitor_touch")
+    then
         local x = event[3]
         local y = event[4]
-        local playerId = hardware.playerForMonitor(hw, monitorName)
+        local playerId = pocketMode and 1 or hardware.playerForMonitor(hw, event[2])
 
         if playerId then
             local ok, layout = pcall(render.layoutFor, hw.monitors[playerId])
             if ok then
-                Game.handleTouch(state, playerId, x, y, layout)
+                if pocketMode and not layout.tooSmall and state.phase ~= "result"
+                    and y == 1 and x >= 1 and x <= layout.menuWidth then
+                    state.exitRequested = true
+                else
+                    Game.handleTouch(state, playerId, x, y, layout)
+                end
             else
                 -- A queued touch may outlive the peripheral that emitted it.
                 reportRenderError(layout)
             end
             if state.exitRequested then
-                Music.stop(music, true)
-                hardware.clear(hw)
                 break
             end
             syncBot()
             redraw()
         end
 
-    elseif name == "monitor_resize" then
+    elseif pocketMode and name == "term_resize" then
+        redraw()
+
+    elseif not pocketMode and name == "monitor_resize" then
         local monitorName = event[2]
         if isArenaMonitor(monitorName) then
             redraw()
@@ -283,3 +299,7 @@ while true do
         if liveArena or uiChanged then redraw() end
     end
 end
+
+if os.cancelTimer then os.cancelTimer(tickTimer) end
+Music.stop(music, true)
+hardware.clear(hw)

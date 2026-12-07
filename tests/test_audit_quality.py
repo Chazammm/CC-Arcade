@@ -50,7 +50,7 @@ class AuditQuality(unittest.TestCase):
             self.skipTest('Desktop Lua unavailable')
         with tempfile.TemporaryDirectory(prefix='cc-manifest-oracle-') as temp:
             sandbox = Path(temp)
-            for folder in ('src', 'lib'):
+            for folder in ('src', 'lib', 'games'):
                 shutil.copytree(ROOT / folder, sandbox / folder)
             for path in ROOT.glob('*.lua'):
                 shutil.copy2(path, sandbox / path.name)

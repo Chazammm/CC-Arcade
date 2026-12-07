@@ -3227,39 +3227,29 @@ function Game.setEvolutionCard(state, playerId, cardId)
     local player = state.players[playerId]
     if not player or state.phase ~= "lobby" then return false end
 
+    local card = cards.get(cardId)
+    if cardId == nil then
+        setFeedback(player, "EVOLUTION SLOT CLEARED", 0.9)
+    elseif not card then
+        setFeedback(player, "UNKNOWN EVOLUTION CARD", 1.0)
+        return false
+    elseif not cards.isSelectable(card) then
+        setFeedback(player, "DEV EVOLUTION - ADMIN ONLY", 1.2)
+        return false
+    elseif not deckHasCard(player.deck, cardId) then
+        setFeedback(player, "ADD CARD TO DECK FIRST", 1.2)
+        return false
+    elseif not cards.hasEvolution(cardId) then
+        setFeedback(player, card.name .. " HAS NO EVOLUTION", 1.2)
+        return false
+    else
+        setFeedback(player, card.name .. " SET AS EVOLUTION", 1.0)
+    end
+
     player.ready = false
     player.evolutionSelecting = false
     player.evolutionProgress = 0
-
-    if cardId == nil then
-        player.evolutionCardId = nil
-        setFeedback(player, "EVOLUTION SLOT CLEARED", 0.9)
-        return true
-    end
-
-    local card = cards.get(cardId)
-    if not card then
-        setFeedback(player, "UNKNOWN EVOLUTION CARD", 1.0)
-        return false
-    end
-
-    if not cards.isSelectable(card) then
-        setFeedback(player, "DEV EVOLUTION - ADMIN ONLY", 1.2)
-        return false
-    end
-
-    if not deckHasCard(player.deck, cardId) then
-        setFeedback(player, "ADD CARD TO DECK FIRST", 1.2)
-        return false
-    end
-
-    if not cards.hasEvolution(cardId) then
-        setFeedback(player, card.name .. " HAS NO EVOLUTION", 1.2)
-        return false
-    end
-
     player.evolutionCardId = cardId
-    setFeedback(player, card.name .. " SET AS EVOLUTION", 1.0)
     return true
 end
 
@@ -3267,7 +3257,11 @@ function Game.beginEvolutionSelection(state, playerId)
     local player = state.players[playerId]
     if not player or state.phase ~= "lobby" then return false end
 
-    if player.evolutionCardId then
+    if player.evolutionSelecting then
+        player.evolutionSelecting = false
+        setFeedback(player, "EVO SELECTION CANCELLED", 0.9)
+        return true
+    elseif player.evolutionCardId then
         return Game.setEvolutionCard(state, playerId, nil)
     end
 
@@ -3420,24 +3414,17 @@ function Game.cycleBotDifficulty(state)
     return true
 end
 
-local COLLECTION_PAGE_SIZE = 16
-
-local function collectionPageCount()
-    return math.max(1, math.ceil(#cards.list / COLLECTION_PAGE_SIZE))
+local function collectionCardForSlot(player, slot, pageSize)
+    local _, _, offset = cards.collectionPage(player.collectionPage, pageSize)
+    return cards.list[offset + slot]
 end
 
-local function collectionCardForSlot(player, slot)
-    local page = math.max(1, math.min(collectionPageCount(), player.collectionPage or 1))
-    local index = (page - 1) * COLLECTION_PAGE_SIZE + slot
-    return cards.list[index]
-end
-
-function Game.cycleCollectionPage(state, playerId, delta)
+function Game.cycleCollectionPage(state, playerId, delta, pageSize)
     local player = state.players[playerId]
     if not player then return false end
 
-    local pages = collectionPageCount()
-    local page = (player.collectionPage or 1) + (delta or 1)
+    local page, pages = cards.collectionPage(player.collectionPage, pageSize)
+    page = page + (delta or 1)
     if page < 1 then page = pages end
     if page > pages then page = 1 end
     player.collectionPage = page
@@ -3534,11 +3521,11 @@ function Game.handleTouch(state, playerId, x, y, layout)
         if player.infoOpen then
             if layout.collectionPageButtons then
                 if hit(layout.collectionPageButtons.prev, x, y) then
-                    Game.cycleCollectionPage(state, playerId, -1)
+                    Game.cycleCollectionPage(state, playerId, -1, layout.collectionPageSize)
                     emitSound(state, "minecraft:block.note_block.hat", 0.35, 0.9)
                     return
                 elseif hit(layout.collectionPageButtons.next, x, y) then
-                    Game.cycleCollectionPage(state, playerId, 1)
+                    Game.cycleCollectionPage(state, playerId, 1, layout.collectionPageSize)
                     emitSound(state, "minecraft:block.note_block.hat", 0.35, 1.3)
                     return
                 end
@@ -3547,7 +3534,7 @@ function Game.handleTouch(state, playerId, x, y, layout)
             if layout.collectionCards then
                 for slot, zone in ipairs(layout.collectionCards) do
                     if hit(zone, x, y) then
-                        local card = collectionCardForSlot(player, slot)
+                        local card = collectionCardForSlot(player, slot, layout.collectionPageSize)
                         if card then
                             player.infoCardId = card.id
                             emitSound(state, "minecraft:block.note_block.hat", 0.35, 1.3)
@@ -3616,11 +3603,11 @@ function Game.handleTouch(state, playerId, x, y, layout)
 
         if layout.collectionPageButtons then
             if hit(layout.collectionPageButtons.prev, x, y) then
-                Game.cycleCollectionPage(state, playerId, -1)
+                Game.cycleCollectionPage(state, playerId, -1, layout.collectionPageSize)
                 emitSound(state, "minecraft:block.note_block.hat", 0.35, 0.9)
                 return
             elseif hit(layout.collectionPageButtons.next, x, y) then
-                Game.cycleCollectionPage(state, playerId, 1)
+                Game.cycleCollectionPage(state, playerId, 1, layout.collectionPageSize)
                 emitSound(state, "minecraft:block.note_block.hat", 0.35, 1.3)
                 return
             end
@@ -3641,8 +3628,8 @@ function Game.handleTouch(state, playerId, x, y, layout)
                 if hit(zone, x, y) then
                     local cardId = player.deck[slot]
                     if cardId then
-                        Game.setEvolutionCard(state, playerId, cardId)
-                        emitSound(state, "minecraft:block.amethyst_block.chime", 0.5, cards.hasEvolution(cardId) and 1.4 or 0.7)
+                        local accepted = Game.setEvolutionCard(state, playerId, cardId)
+                        emitSound(state, "minecraft:block.amethyst_block.chime", 0.5, accepted and 1.4 or 0.7)
                     end
                     return
                 end
@@ -3658,11 +3645,11 @@ function Game.handleTouch(state, playerId, x, y, layout)
         if layout.collectionCards then
             for slot, zone in ipairs(layout.collectionCards) do
                 if hit(zone, x, y) then
-                    local card = collectionCardForSlot(player, slot)
+                    local card = collectionCardForSlot(player, slot, layout.collectionPageSize)
                     if card then
                         if player.evolutionSelecting then
-                            Game.setEvolutionCard(state, playerId, card.id)
-                            emitSound(state, "minecraft:block.amethyst_block.chime", 0.5, cards.hasEvolution(card.id) and 1.4 or 0.7)
+                            local accepted = Game.setEvolutionCard(state, playerId, card.id)
+                            emitSound(state, "minecraft:block.amethyst_block.chime", 0.5, accepted and 1.4 or 0.7)
                         else
                             Game.toggleDeckCard(state, playerId, card.id)
                             emitSound(state, "minecraft:block.note_block.hat", 0.4, 1.2)
@@ -3718,7 +3705,9 @@ function Game.handleTouch(state, playerId, x, y, layout)
         end
 
         if hit(layout.arena, x, y) and player.selectedSlot then
-            local wx, wy = arena.screenToWorld(playerId, x, y, layout.arena)
+            local card = cards.get(player.hand[player.selectedSlot])
+            local toWorld = card and card.kind == "spell" and layout.spellToWorld or arena.screenToWorld
+            local wx, wy = toWorld(playerId, x, y, layout.arena, state)
             playSelectedCard(state, playerId, wx, wy)
         end
         return

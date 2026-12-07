@@ -1,12 +1,16 @@
 local OWNER = "Chazammm"
-local REPO = "CC-Minecraft-Royale"
-local BRANCH = "main"
+local REPO = "CC-Arcade"
+local BRANCH = "pocket-vs-bot"
 
 local files = {
   -- Install the recovery-aware startup entry first: even an interruption
   -- before main/admin were updated will stop normal reboot into mixed files.
   "startup.lua",
   "main.lua",
+  "src/console.lua",
+  "lib/arcade.lua",
+  "games/minesweeper.lua",
+  "games/naga.lua",
   "admin.lua",
   "config.lua",
   "src/util.lua",
@@ -52,6 +56,7 @@ local files = {
   "src/music_manifest.lua",
   "src/ui_buffer.lua",
   "src/render.lua",
+  "src/pocket_render.lua",
   "src/admin_render.lua",
   "src/report_sync.lua",
   "diagnose.lua",
@@ -221,17 +226,15 @@ local function shouldApply(path)
 end
 
 local function resolveCommitSha()
-  local url = ("https://api.github.com/repos/%s/%s/commits/%s"):format(
-    OWNER,
-    REPO,
-    BRANCH
-  )
+  -- The numeric repository ID survives renames. GitHub returns its current
+  -- owner/name in the commit URL, used below for the immutable downloads.
+  local url = "https://api.github.com/repositories/1408635802/commits/" .. BRANCH
 
   local response, err, failedResponse = http.get({
     url = url,
     headers = {
       ["Accept"] = "application/vnd.github+json",
-      ["User-Agent"] = "CC-Minecraft-Royale",
+      ["User-Agent"] = "CC-Arcade",
     },
     timeout = HTTP_TIMEOUT,
   })
@@ -261,6 +264,10 @@ local function resolveCommitSha()
     return nil, "GitHub commit lookup returned no usable SHA."
   end
 
+  if type(decoded.html_url) == "string" then
+    local owner, repo = decoded.html_url:match("^https://github%.com/([%w%-]+)/([%w%.%-%_]+)/commit/")
+    if owner and repo then OWNER, REPO = owner, repo end
+  end
   return sha
 end
 
@@ -343,7 +350,7 @@ local function preflightLua(path, body)
   return true
 end
 
-print("CC-Minecraft Royale installer")
+print("CC-Arcade installer")
 print("--------------------------------")
 
 if not http then
@@ -369,7 +376,7 @@ if preserveCustomStartup then
   print("Custom startup.lua detected - leaving it untouched.")
 end
 
--- Resolve main once, then fetch every file from that immutable commit. A push
+-- Resolve the distribution branch once, then fetch every file from that immutable commit. A push
 -- which happens halfway through an update can therefore never create a mixed
 -- installation assembled from two repository versions.
 local targetSha, shaErr = resolveCommitSha()
@@ -590,8 +597,8 @@ if safeExists("mechanics_test.lua") then
 end
 
 print("Installed mechanics suite: FORMAT_VERSION " .. mechanicsVersion)
-print("Run: diagnose")
-print("Then: main")
+print("Play: main")
+print("Royale diagnostics: diagnose")
 print("Admin sandbox: admin")
 print("Mechanics diagnostics: mechanics_test")
 print("Balance benchmark: simulate <100-1000> [mixed|fixed]")

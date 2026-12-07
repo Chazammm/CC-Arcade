@@ -61,7 +61,7 @@ for _,markerFailure in ipairs({"false_return","silent_truncate"}) do
         get=function(opts)
             local url=type(opts)=="table" and opts.url or opts
             local body
-            if url:find("/commits/main",1,true) then
+            if url:find("/commits/pocket-vs-bot",1,true) then
                 body="FAKE_JSON"
             else
                 body="return {}"

@@ -332,6 +332,24 @@ function arena.screenToWorld(playerId, sx, sy, rect)
     return x, y
 end
 
+function arena.pocketSpellToWorld(playerId, sx, sy, rect, state)
+    -- One Pocket row can span more than a spell's diameter. A tap on the
+    -- cell containing an enemy tower's centre targets that tower exactly.
+    local columns, rows = rect.x2 - rect.x1 + 1, rect.y2 - rect.y1 + 1
+    local col, row = sx - rect.x1 + 0.5, sy - rect.y1 + 0.5
+    if playerId == 2 then col, row = columns - col, rows - row end
+    for _, entity in ipairs(state.entitiesByOwner[3 - playerId]) do
+        if entity.alive and entity.kind == "tower" then
+            -- When the centre lies on a cell boundary, either side can aim at it.
+            if math.abs(entity.x * columns / A.width - col) <= 0.5
+                and math.abs(entity.y * rows / A.height - row) <= 0.5 then
+                return entity.x, entity.y
+            end
+        end
+    end
+    return arena.screenToWorld(playerId, sx, sy, rect)
+end
+
 function arena.towerBlueprints()
     return {
         { owner = 1, towerType = "princess", x = 25, y = 132 },
