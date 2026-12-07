@@ -14,8 +14,10 @@ Quellen: CurseForge-Dateiseite 8.6, BacoNetworks-Updatepost, ForgeBase (siehe 09
 ## CC: Tweaked
 
 - **1.120.2** ist seit Pack 8.1 enthalten (`cc-tweaked-1.21.1-forge-1.120.2.jar`).
-- Manche Mod-Listen führen zusätzlich `1.113.1`. ForgeBase nennt das selbst
-  unverifiziert. Ausschlaggebend ist, was im Spiel läuft (Skript unten).
+- Das Pack-Manifest verweist zusätzlich auf die CurseForge-Datei `1.113.1`.
+  Laut `docs/ARCADE_DEVELOPMENT.md` wählt der NeoForge-Loader bei zwei JARs
+  derselben Mod-ID die neuere, also läuft **1.120.2**. Im Zweifel `_HOST`
+  im Spiel prüfen (Skript unten).
 - Die CC-Arcade-Reports melden `OS_VERSION|CraftOS 1.9`, das passt zu 1.120.x.
 - Neuere Releases (1.121.0, 1.122.0) sind **nicht** in ATM10 8.6. Features
   daraus (z. B. beliebige HTTP-Verben) nicht verwenden.

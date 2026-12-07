@@ -67,5 +67,5 @@ Abgerufen am 2026-12-07, sofern nicht anders angegeben.
 
 ## Repo-intern
 
-- Größe Manifest: berechnet aus `install.lua` am 2026-12-07 (821.670 Bytes, 55 Dateien).
+- Größe Manifest: berechnet aus `install.lua` auf `pocket-vs-bot` am 2026-12-07 (865.480 Bytes, 60 Dateien).
 - `OS_VERSION|CraftOS 1.9` aus `reports/` (11 Treffer).

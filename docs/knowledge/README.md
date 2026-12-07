@@ -36,7 +36,9 @@ Stand der Recherche: **2026-12-07**. Jede Aussage hat eine Quelle in
 7. [07_open_source.md](07_open_source.md): Bibliotheken, Emulatoren, Tooling
 8. [08_best_practices.md](08_best_practices.md): Regeln für Code in diesem Repo
 9. [09_quellen.md](09_quellen.md): Quellen
-10. [10_pocket_computer.md](10_pocket_computer.md): **Zielgerät Noisy Advanced Pocket Computer**: 26 × 20, ein Upgrade-Slot, Folgen für CC-Arcade
+10. [10_pocket_computer.md](10_pocket_computer.md): **Zielgerät Noisy Advanced Pocket Computer**: 26 × 20, ein Upgrade-Slot, Stand des Pocket-Modus
+
+Ergänzend: [docs/ARCADE_DEVELOPMENT.md](../ARCADE_DEVELOPMENT.md) beschreibt die Spiel-Schnittstelle (`lib/arcade.lua`) für neue Pocket-Spiele.
 
 ## Pflege
 

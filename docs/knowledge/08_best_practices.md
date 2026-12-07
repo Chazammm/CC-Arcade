@@ -6,8 +6,8 @@ den Grund, damit man sie bewusst brechen kann.
 ## Speicher (wichtigster Engpass)
 
 - Limit: **1.000.000 Bytes pro Computer** (ATM10-Default).
-- Stand 2026-12-07: Die 55 Dateien im `install.lua`-Manifest sind zusammen
-  **821.670 Bytes**, also schon ~82 %. Dazu kommen Reports, Deck-Presets,
+- Stand 2026-12-07 (Branch `pocket-vs-bot`): Die 60 Dateien im
+  `install.lua`-Manifest sind zusammen **865.480 Bytes**, also schon ~87 %. Dazu kommen Reports, Deck-Presets,
   der GitHub-Token und gecachte Musik.
 - Folgen:
   - Vor jedem neuen Asset/Modul die Manifest-Summe prüfen (Python-Einzeiler
@@ -28,9 +28,10 @@ EOF
 
 ## Pocket Computer (Zielgerät)
 
-Siehe [10](10_pocket_computer.md): eigenes, schlankes Manifest (~549 kB für
-das Spiel), `mouse_click` statt `monitor_touch`, 26 × 20 Zeichen, ein
-Speaker für alles, keine Monitore.
+Siehe [10](10_pocket_computer.md) und `docs/ARCADE_DEVELOPMENT.md`: Der
+Pocket-Modus existiert (`main.lua` → Arcade-Launcher). Auf 26 × 20 und
+22 × 14 testen, `mouse_click`/`term_resize` verarbeiten, ein Speaker für
+alles. Speicher ist mit 865.480 Bytes Manifest schon bei ~87 %.
 
 ## Syntax und Laufzeit
 
