@@ -134,4 +134,50 @@ do
     assert(stored[".cc_royale_installing"]==nil,"marker must be removed")
 end
 
+-- Upgrade order: desktop-only files are freed before the first runtime write,
+-- so a full pocket regains space first. A failed write still restores them.
+do
+    local stored={["startup.lua"]="-- CC-MINECRAFT-ROYALE-MANAGED-STARTUP\n"}
+    local managed={}
+    for _,path in ipairs(all) do
+        stored[path]=stored[path] or "OLD"
+        managed[#managed+1]=path
+    end
+    stored[".cc_royale_managed"]=table.concat(managed,"\n").."\n"
+    local original={}
+    for path,body in pairs(stored) do original[path]=body end
+
+    local realDofile=dofile
+    local leftover,failOn
+    dofile=function(path)
+        local open=fs.open
+        fs.open=function(p,mode)
+            if mode=="w" and allSet[p] and not desktop[p] then
+                if leftover==nil then
+                    leftover=false
+                    for d in pairs(desktop) do
+                        if stored[d] then leftover=d end
+                    end
+                end
+                if p==failOn then failOn=nil; error("Out of space") end
+            end
+            return open(p,mode)
+        end
+        return realDofile(path)
+    end
+    local downloads=runInstaller(true,stored)
+    assert(#downloads>0 and leftover==false,
+        "desktop-only file still on disk at first write: "..tostring(leftover))
+
+    for path,body in pairs(original) do stored[path]=body end
+    for path in pairs(stored) do if original[path]==nil then stored[path]=nil end end
+    failOn="src/game.lua"
+    local ok=pcall(runInstaller,true,stored)
+    dofile=realDofile
+    assert(not ok,"a failed write must abort the update")
+    for path,body in pairs(original) do
+        assert(stored[path]==body,"rollback did not restore "..path)
+    end
+end
+
 print("Pocket install profile tests passed")

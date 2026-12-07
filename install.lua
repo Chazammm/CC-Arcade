@@ -519,6 +519,21 @@ end
 
 local appliedCount = 0
 local applyOk, applyErr = pcall(function()
+  -- Remove obsolete files first. A pocket upgrading from a full install then
+  -- regains the desktop-only space before any replacement is written, so a
+  -- grown runtime file cannot hit the 1 MB limit beside dead files. They are
+  -- in the RAM snapshot and return on rollback.
+  for _, path in ipairs(staleFiles) do
+    local deleted, deleteErr = safeDeleteManagedFile(path)
+    if not deleted then
+      error(
+        "Could not remove obsolete managed file: "
+          .. path .. " (" .. tostring(deleteErr or "delete failed") .. ")",
+        0
+      )
+    end
+  end
+
   for _, path in ipairs(appliedFiles) do
     -- Delete just this old file before writing its replacement. Peak disk usage
     -- is therefore approximately the installed project size, not 2x the size.
@@ -538,16 +553,6 @@ local applyOk, applyErr = pcall(function()
     appliedCount = appliedCount + 1
   end
 
-  for _, path in ipairs(staleFiles) do
-    local deleted, deleteErr = safeDeleteManagedFile(path)
-    if not deleted then
-      error(
-        "Could not remove obsolete managed file: "
-          .. path .. " (" .. tostring(deleteErr or "delete failed") .. ")",
-        0
-      )
-    end
-  end
 
   local manifestOk, manifestErr = writeFile(
     MANAGED_FILE,

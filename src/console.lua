@@ -6,7 +6,15 @@ local games = {
     {
         title = "CC-Royale", colour = colors.blue,
         icon = {"ffffff","4f44f4","444444","144441","141141","111111"},
-        play = function() return shell.run("/main.lua", "royale") end,
+        play = function()
+            if shell.run("/main.lua", "royale") then return true end
+            -- The shell printed the error; keep it on screen until acknowledged.
+            print("Tap or press a key for the menu")
+            repeat
+                local event = os.pullEventRaw()
+            until event == "key" or event == "mouse_click" or event == "terminate"
+            return false
+        end,
     },
     {
         title = "Minesweeper", colour = colors.brown,
@@ -35,7 +43,13 @@ function console.run()
             arcade.tile(f, 3, row, 3, 2, entry.icon)
             arcade.text(f, 8, row + 1, entry.title, colors.white, entry.colour)
         end
-        if lastError then ui.centered(f, f.height - 2, "Game closed with error", colors.yellow) end
+        if lastError then
+            -- Show the cause: two rows fit above the exit button on 22x14.
+            local lines = ui.wrapWords(lastError, f.width)
+            for i = 1, math.min(2, #lines) do
+                ui.centered(f, f.height - 3 + i, lines[i]:sub(1, f.width), colors.yellow)
+            end
+        end
         arcade.button(f, 2, f.height, f.width - 2, 1, "back", "Exit to shell", colors.gray)
     end
     menu.input = function(_, choice) return choice end
@@ -43,7 +57,13 @@ function console.run()
         local choice = arcade.run(screen, menu)
         if not choice then break end
         local ok, result = pcall(games[choice].play, screen)
-        lastError = not ok or result == false
+        if not ok then
+            lastError = "Error: " .. tostring(result)
+        elseif result == false then
+            lastError = games[choice].title .. " closed with an error"
+        else
+            lastError = nil
+        end
     end
     screen.setBackgroundColor(colors.black)
     screen.setTextColor(colors.white)
