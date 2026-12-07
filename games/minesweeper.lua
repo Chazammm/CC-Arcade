@@ -1,14 +1,30 @@
 local arcade = require("lib.arcade")
+-- Minecraft block colours for the custom palette. The launcher restores the
+-- player's palette on exit; plain terminals use the fallback inks below.
 local game = {rightClick=true, palette={
-    [colors.magenta]=0xf36b4c, [colors.pink]=0x9b2829,
+    [colors.lime]=0x7fb238,     -- grass block top
+    [colors.lightBlue]=0x93c450, -- sunlit grass top, every other block
+    [colors.green]=0x5a8a2a,    -- grass overhang on the side face
+    [colors.brown]=0x866043,    -- dirt
+    [colors.pink]=0x593d29,     -- dark dirt and torch stick
+    [colors.magenta]=0xdb2f1a,  -- TNT red and redstone torch
+    [colors.red]=0xb11527,      -- TNT stick shadow
+    [colors.orange]=0x912d11,   -- TNT crimp
 }}
+local fallbackInk = {[colors.lightBlue]=colors.green, [colors.magenta]=colors.red, [colors.orange]=colors.brown, [colors.pink]=colors.gray}
 local SIDE, MINES = 8, 10
-local grass = {"55555d","5dd55d","cc1ccc","cc1ccc","c1cc1c","cccccc"}
+-- Six by six pixels per block, drawn one pixel below a character row: the
+-- top face and the dark base of the block above share one glyph, the grass
+-- overhang and dirt fill the middle glyph. Each glyph keeps two inks.
+local grass = {"555555","555555","dddddd","cdcddc","cccdcc","cc66cc"}
+local grassLit = {"333333","333333","dddddd","dcddcd","ccdccc","66cc66"}
 local stone = {"888888","888888","888888","888888","888887","777777"}
-local flag = {"55ee5d","55eee5","d70ecc","c70ccc","c70c1c","c777cc"}
+-- Flags are redstone torches stuck into the grass.
+local flag = {"552255","552255","dd66dd","cd66cc","cc66dc","cc66cc"}
+local flagLit = {"332233","332233","dd66dd","dc66cd","cc66cc","66cc66"}
 -- Pixel columns in the upper cap suggest the bundled sticks and dark fuse.
--- The cream paper and bottom crimp sit on the side face of the block.
-local tnt = {"2e67e6","ee6ee6","000008","fffff8","000008","e6e2e6"}
+-- The paper band carries the TNT label on the side face of the block.
+local tnt = {"2e12e1","2e12e1","000008","fffff8","000008","e1e2e1"}
 local numberColors = {colors.blue, colors.green, colors.red, colors.purple,
     colors.brown, colors.cyan, colors.black, colors.gray}
 
@@ -120,10 +136,7 @@ local function stamp(box,x,y,w,h,art,customPalette)
             for px=0,w-1 do
                 local col=1+math.floor((px+0.5)*6/w)
                 local colour=2^tonumber(row:sub(col,col),16)
-                if art==tnt and not customPalette then
-                    if colour==colors.magenta then colour=colors.red
-                    elseif colour==colors.pink then colour=colors.brown end
-                end
+                if not customPalette then colour=fallbackInk[colour] or colour end
                 pixels[py][px]=colour
             end
         end
@@ -139,7 +152,7 @@ end
 -- of the upper tile and one for the top of the lower one, so adjacent dirt
 -- or stone cannot erase a TNT block's lower red lip during encoding.
 local function capStrip(box,px,py,width,top,bottom,custom)
-    local dark=custom and colors.pink or colors.brown
+    local dark=custom and colors.orange or colors.brown
     local light=custom and colors.magenta or colors.red
     for x=px,px+width-1,2 do
         local col=math.floor((x-px)/2)
@@ -190,9 +203,10 @@ function game.draw(s, frame)
         local y=grid.y+math.floor((index-1)/SIDE)*grid.ch
         local px=(x-1)*2+1
         local py=(y-2)*3+1+(grid.ch>=2 and 1 or 0)
-        local art=grass
+        local lit=(index+math.floor((index-1)/SIDE))%2==0
+        local art=lit and grassLit or grass
         if s.result and s.mines[index] then art=tnt
-        elseif s.flags[index] then art=flag
+        elseif s.flags[index] then art=lit and flagLit or flag
         elseif s.open[index] then art=stone end
         stamp(box,px,py,pixelWidth,pixelHeight,art,s.customPalette)
         if art==tnt and grid.ch>=2 and grid.cw>=3 then

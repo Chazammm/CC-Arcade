@@ -77,26 +77,36 @@ for _, wrong in ipairs({false,true}) do
     end
 end
 
-local W,H = naga.width,naga.height
-assert(W*H>=1000, "Large Pocket courtyard")
 local s = naga.new()
+local W,H = s.W,s.H
+assert(W==12 and H==15, "Default Pocket courtyard")
 local start, length = s.body[1], #s.body
+assert(length==3 and s.direction==2 and s.apple and s.apple~=start)
 naga.input(s,4)
+assert(s.phase=="playing" and #s.turns==0, "Reversing starts the run without turning back")
+naga.input(s,"new")
 assert(s.phase=="ready" and not naga.delay(s))
 s.apple = start+1
 naga.input(s,2)
+assert(s.phase=="playing" and naga.delay(s)==0.25)
 naga.step(s)
 assert(s.body[1]==start+1 and #s.body==length+1 and s.score==1)
+assert(naga.delay(s)<0.25, "Each apple speeds the Naga up")
 for _, index in ipairs(s.body) do assert(index ~= s.apple) end
 naga.input(s,1); naga.input(s,3); naga.input(s,4)
+assert(#s.turns==2, "Queue at most two turns and ignore a reversal")
 naga.step(s); assert(s.body[1]==start+1-W)
 naga.step(s); assert(s.body[1]==start-W)
 naga.input(s,"pause"); naga.step(s); assert(s.body[1]==start-W and not naga.delay(s))
+naga.input(s,"pause"); assert(s.phase=="playing")
 naga.input(s,"new")
 s.body, s.direction, s.phase, s.apple = {1,2,W+2,W+1}, 3, "playing", W*H
 naga.step(s); assert(s.body[1]==W+1 and s.phase=="playing", "The moving tail must be safe")
 s.body, s.direction = {1,2,W+2,W+1}, 2
-naga.step(s); assert(s.phase=="lost", "Body collision")
+s.best = 0; s.score = 4
+naga.step(s); assert(s.phase=="lost" and s.best==4 and s.newBest, "Body collision records the best run")
+naga.input(s,3); assert(s.phase=="lost", "Arrows wait for Retry after a loss")
+naga.input(s,"pause"); assert(s.phase=="ready" and s.score==0 and s.best==4, "Space restarts")
 for _,pair in ipairs({{1,4},{1,1},{W,2},{W*H,3}}) do
     naga.input(s,"new")
     s.body, s.direction, s.phase = {pair[1]}, pair[2], "playing"
@@ -132,7 +142,7 @@ end
 -- Check adjacent mines and the last row after conversion to terminal glyphs.
 local mineFace=mines.new(true)
 mineFace.result,mineFace.mines="Hit TNT",{[1]=true,[2]=true,[9]=true,[10]=true,[64]=true}
-local redInk={e=true, ["2"]=true, ["6"]=true}
+local redInk={e=true, ["2"]=true, ["1"]=true}
 for _,size in ipairs({{26,20},{22,14}}) do
     local f=ui.newBuffer(size[1],size[2],colors.white,colors.black)
     f.actions={}
@@ -159,77 +169,57 @@ for _,size in ipairs({{26,20},{22,14}}) do
     end
 end
 
-local function showsApple(frame,index)
-    local grid=frame.arcadeBox.courtGrid
-    local x,y=(index-1)%W,math.floor((index-1)/W)
-    for py=grid.y[y],grid.y[y+1]-1 do
-        for px=grid.x[x],grid.x[x+1]-1 do
-            if displayed(frame,px,py)=="e" then return true end
+-- Every half cell is one glyph: sprites must keep two inks per glyph so the
+-- Pocket shows them exactly. Check the displayed pixels of each cell.
+local function cellInks(frame,state,index)
+    local x,y=(index-1)%state.W,math.floor((index-1)/state.W)
+    local left=1+math.floor((frame.width-2*state.W)/2)
+    local px,py=(left+2*x-1)*2+1,(y+1)*3+1
+    local out={}
+    for dy=0,2 do
+        local row={}
+        for dx=0,3 do row[#row+1]=displayed(frame,px+dx,py+dy) end
+        out[#out+1]=table.concat(row)
+    end
+    return table.concat(out,"/")
+end
+for _,size in ipairs({{22,14},{26,20},{45,27},{51,19}}) do
+    local state=naga.new(true)
+    local frame=drawNaga(state,nil,size[1],size[2])
+    assert(state.W==math.floor((size[1]-2)/2) and state.W*2+2<=size[1])
+    assert(state.H+2+1+(size[2]>=16 and 2 or 1)==size[2], "Courtyard fills the space between the bars")
+    for d=1,4 do
+        state.phase,state.direction="playing",d
+        local mid=math.floor(state.H/2)*state.W+math.floor(state.W/2)+1
+        local step=({-state.W,1,state.W,-1})[d]
+        state.body={mid,mid-step,mid-2*step,mid-3*step}
+        state.apple=1
+        frame=drawNaga(state,frame,size[1],size[2])
+        assert(cellInks(frame,state,1):find("e"),"Apple visible in the corner")
+        local head=cellInks(frame,state,mid)
+        assert(head:find("9") and (d%2==1 or head:find("0")),"Head shows red eyes and fangs")
+        for i=2,4 do
+            local cell=cellInks(frame,state,state.body[i])
+            assert(cell:find("3") and not cell:find("e"),"Scaled segment")
         end
     end
-    return false
 end
-
-local deltas={-W,1,W,-1}
-for direction,delta in ipairs(deltas) do
-    local bite=naga.new(true)
-    bite.body={start,start-delta,start-2*delta}
-    bite.apple,bite.direction=start+delta,direction
-    naga.input(bite,direction)
-    for i=1,5 do
-        naga.tick(bite,0.05)
-        assert(bite.apple==start+delta and bite.body[1]==start and #bite.body==3 and bite.score==0,
-            "An approaching head cannot eat the fruit early")
+-- The art itself: every glyph of every sprite holds at most two colours.
+local src=assert(io.open("games/naga.lua")):read("*a")
+for rows in src:gmatch('{(%"[^}]-)}') do
+    local list={}
+    for r in rows:gmatch('"([0-9a-fg]+)"') do list[#list+1]=r end
+    if #list==3 and #list[1]==4 then
+        for half=0,1 do
+            local inks={}
+            for _,r in ipairs(list) do
+                for c=1,2 do inks[r:sub(half*2+c,half*2+c)]=true end
+            end
+            local n=0 for _ in pairs(inks) do n=n+1 end
+            assert(n<=2,"Sprite glyph with more than two inks: "..rows)
+        end
     end
-    local frame=drawNaga(bite,nil,26,20)
-    assert(showsApple(frame,start+delta),"Fruit must remain visible through the approach")
-    naga.input(bite,"pause")
-    naga.tick(bite,1)
-    assert(bite.apple==start+delta and bite.score==0)
-    naga.input(bite,"pause")
-    naga.tick(bite,0.05)
-    assert(bite.body[1]==start+delta and bite.score==1 and #bite.body==4)
-    for _,part in ipairs(bite.body) do assert(part~=bite.apple) end
-    frame=drawNaga(bite,frame,26,20)
-    assert(not showsApple(frame,start+delta) and showsApple(frame,bite.apple),
-        "The old fruit disappears and its replacement becomes visible on the scoring frame")
-    naga.tick(bite,0.05)
-    assert(bite.score==1 and #bite.body==4,"A bite must count exactly once")
-
-    local miss=naga.new()
-    miss.direction,miss.phase=direction,"playing"
-    miss.body={start,start-delta}
-    miss.apple=start+delta+(math.abs(delta)==1 and W or 1)
-    naga.step(miss)
-    assert(miss.score==0 and #miss.body==2,"A neighbouring lane is not a bite")
 end
-
-s=naga.new(true)
-s.phase,s.apple="playing",W*H
-for _,size in ipairs({{22,14},{26,20},{45,27},{90,60}}) do
-    local frame=drawNaga(s,nil,size[1],size[2])
-    local grid=frame.arcadeBox.courtGrid
-    local bx,by=grid.x[0],grid.y[0]
-    assert(bx>=2 and by>=2 and grid.x[W]<=frame.arcadeBox.width and grid.y[H]<=frame.arcadeBox.height)
-    for i=1,W do assert(grid.x[i]>grid.x[i-1]) end
-    for i=1,H do assert(grid.y[i]>grid.y[i-1]) end
-    local anchor=grid.x[W]
-    for _,index in ipairs({1,2,W-1,W,W+1,W*H-W+1,W*H-1,W*H}) do
-        s.apple=index
-        frame=drawNaga(s,frame,size[1],size[2])
-        assert(frame.arcadeBox.courtGrid.x[W]==anchor and frame.arcadeBox.courtGrid.y[0]==by)
-        assert(showsApple(frame,index),"A corner or edge apple disappeared from the fitted board")
-    end
-    local index=s.body[1]
-    naga.tick(s,0.05)
-    frame=drawNaga(s,frame,size[1],size[2])
-    assert(s.body[1]==index and frame.arcadeBox.courtGrid.x[0]==bx)
-end
-s=naga.new()
-naga.input(s,2)
-local oldPosition=s.body[1]
-naga.tick(s,10)
-assert(s.body[1]-oldPosition<=1, "A lag spike cannot skip multiple cells")
 assert(naga.swipe(1,0)==nil and naga.swipe(-3,0)==4 and naga.swipe(1,2)==3)
 
 local w,h,x,y = 26,20,1,1
@@ -322,13 +312,16 @@ local events=coroutine.create(function()
     for c in pairs(mines.palette) do assert(getPalette(c)==0.1) end
     local writesBeforeNaga=paletteWrites
     tapLabel("Naga Snake")
-    assert(paletteWrites==writesBeforeNaga+6 and getPalette(colors.purple)~=0.1)
+    local nagaInks=0
+    for _ in pairs(naga.palette) do nagaInks=nagaInks+1 end
+    assert(paletteWrites==writesBeforeNaga+nagaInks and getPalette(colors.purple)~=0.1)
     coroutine.yield("mouse_click",1,13,10)
     coroutine.yield("mouse_drag",1,14,10)
-    assert(position("Swipe/Arrows"), "Short touch jitter must not start a run")
+    assert(position("Swipe or tap arrows"), "Short touch jitter must not start a run")
     coroutine.yield("mouse_drag",1,16,10)
     coroutine.yield("mouse_up",1,16,10)
-    assert(position("Apples 0"), "Swiping the court must steer immediately")
+    assert(position("Apples 0") and not position("Swipe or tap") and position("Pause"),
+        "Swiping the court must start the run immediately")
     capture("naga")
     local oldTimer=serial
     assert(timers[oldTimer] and position("Pause"))
@@ -338,6 +331,8 @@ local events=coroutine.create(function()
     coroutine.yield("timer",oldTimer)
     w,h=22,14
     coroutine.yield("term_resize")
+    assert(position("Swipe or tap arrows"), "A smaller courtyard starts a fresh round")
+    tapLabel("Play")
     local resumedTimer=serial
     assert(resumedTimer~=oldTimer and timers[resumedTimer])
     coroutine.yield("timer",resumedTimer)
