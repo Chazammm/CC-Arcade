@@ -192,7 +192,7 @@ for seed = 1, 30 do
 end
 assert(seenLadder.full and seenLadder.broken, "Barrels use full and broken ladders")
 
--- 7) The diamond sword smashes barrels and still lets Steve jump, but not climb.
+-- 7) The diamond sword smashes barrels and still lets Steve jump and climb.
 s = fresh(1)
 local sword = s.swords[1]
 s.steve.x, s.steve.feet = sword.x, sword.y + 2
@@ -201,13 +201,21 @@ assert(s.steve.sword and #s.swords == 1, "Picking up the sword")
 tower.input(s, "jump")
 assert(s.steve.jump > 0, "Jumping with the sword")
 run(s, 20, function() return s.steve.jump == 0 and s.steve.fall == 0 and s.steve.feet == 11 end)
-s.steve.x = 4
-tower.input(s, "up")
-assert(not s.steve.onLadder, "No climbing with the sword")
+s.steve.x = 6
 s.barrels = {{x=s.steve.x - 3, row=s.steve.feet - 1, dx=1, state="roll"}}
 s.barrelPace = 1
 run(s, 6, function() return #s.barrels == 0 end)
 assert(#s.barrels == 0 and s.phase == "playing" and s.score >= 300, "Sword smashes the barrel")
+local scored = s.score
+tower.input(s, "up")
+assert(s.steve.onLadder, "Climbing with the sword")
+run(s, 12, function() return s.steve.x == 4 and s.steve.feet == 10 end)
+assert(s.steve.feet == 10 and s.steve.sword, "Steve climbs while holding the sword")
+s.barrels = {{x=4, row=s.steve.feet - 5, dx=1, state="fall"}}
+run(s, 6, function() return #s.barrels == 0 end)
+assert(#s.barrels == 0 and s.phase == "playing" and s.score > scored, "Sword smashes a barrel above the ladder")
+local frame = ui.newBuffer(26, 20, colors.white, colors.black); frame.actions = {}
+tower.draw(s, frame)
 s.steve.sword = 1
 tower.step(s)
 assert(not s.steve.sword, "The sword wears off")
