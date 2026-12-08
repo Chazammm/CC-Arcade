@@ -73,10 +73,13 @@ local function loadBest()
     return best
 end
 
+-- A full Pocket disk must not crash the game over screen.
 local function saveBest(best)
     if not fs then return end
-    local file = fs.open(BEST_FILE, "w")
-    if file then file.write(tostring(best)); file.close() end
+    pcall(function()
+        local file = fs.open(BEST_FILE, "w")
+        if file then file.write(tostring(best)); file.close() end
+    end)
 end
 
 local speaker
