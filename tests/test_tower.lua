@@ -87,14 +87,27 @@ local function climb(s, action)
     assert(run(s, 200, function() return not p.onLadder end), "Climb never finished")
 end
 
--- 3) Climb the whole first stage.
+-- Jump in a direction and wait until Steve stands again.
+local function leap(s, direction)
+    local p = s.steve
+    tower.input(s, direction > 0 and "holdRight" or "holdLeft")
+    tower.input(s, "jump")
+    assert(p.jump > 0, "Jump starts on the girder")
+    tower.input(s, "releaseX")
+    assert(run(s, 40, function() return p.jump == 0 and p.fall == 0 and s.map[p.feet] and
+        (s.map[p.feet]:sub(p.x, p.x) == "=" or s.map[p.feet]:sub(p.x + 1, p.x + 1) == "=") end))
+end
+
+-- 3) Climb the whole first stage: right along the bottom, left along the
+-- middle girder, then up to Alex.
 local s = fresh()
 calm(s)
 assert(not tower.delay(tower.new(true)), "The timer waits on the ready screen")
-walkTo(s, 9); climb(s, "up"); assert(s.steve.feet == 11)
-walkTo(s, 17); assert(s.steve.feet == 12, "Steve walks down the girder step")
-climb(s, "up"); assert(s.steve.feet == 6)
-walkTo(s, 11); assert(s.steve.feet == 7)
+walkTo(s, 21); assert(s.steve.feet == 16, "Steve walks up the girder step")
+climb(s, "up"); assert(s.steve.feet == 12)
+walkTo(s, 4); assert(s.steve.feet == 11)
+climb(s, "up"); assert(s.steve.feet == 7)
+walkTo(s, 11)
 local before = s.bonus
 climb(s, "up")
 tower.step(s)
@@ -102,29 +115,31 @@ assert(s.phase == "cleared" and s.score == before, "Reaching Alex banks the bonu
 run(s, 60, function() return s.phase == "playing" end)
 assert(s.stageIndex == 2 and s.phase == "playing", "Second stage follows")
 
--- 4) The second stage: jump the gap in the third girder.
+-- 4) The second stage needs a jump over each of the two gaps.
 s = fresh(2)
-walkTo(s, 6); climb(s, "up"); assert(s.steve.feet == 13)
-walkTo(s, 4); climb(s, "up"); assert(s.steve.feet == 9)
-walkTo(s, 11)
-tower.input(s, "right")
-tower.input(s, "jump")
-assert(s.steve.jump > 0, "Jump starts on the girder " .. s.steve.x .. "," .. s.steve.feet .. "," .. s.steve.fall .. tostring(s.steve.onLadder) .. s.phase)
-run(s, 20, function() return s.steve.x >= 15 and s.steve.jump == 0 and s.steve.feet == 9 end)
-tower.input(s, "right")
-assert(s.phase == "playing" and s.steve.feet == 9 and s.steve.x >= 15, "Jumping clears the two-wide gap " .. s.steve.x .. "," .. s.steve.feet .. s.phase .. tostring(s.cause))
-walkTo(s, 16); climb(s, "up"); assert(s.steve.feet == 5)
-walkTo(s, 9); climb(s, "up"); tower.step(s)
-assert(s.phase == "cleared")
+walkTo(s, 23); climb(s, "up"); assert(s.steve.feet == 13)
+walkTo(s, 10); leap(s, -1)
+assert(s.phase == "playing" and s.steve.feet == 13 and s.steve.x <= 6, "Jumping clears the left gap")
+walkTo(s, 2); climb(s, "up"); assert(s.steve.feet == 9)
+walkTo(s, 15); leap(s, 1)
+assert(s.phase == "playing" and s.steve.feet == 9 and s.steve.x >= 19, "Jumping clears the right gap")
+walkTo(s, 19); climb(s, "up"); assert(s.steve.feet == 5)
+walkTo(s, 9)
+-- The ladder two columns away is reached by stepping over, not by a jump.
+tower.input(s, "up")
+assert(s.steve.onLadder and s.steve.x == 9)
+tower.step(s); tower.step(s)
+assert(s.steve.x == 8 and s.steve.feet == 5, "Steve steps sideways onto the ladder")
+assert(run(s, 60, function() return s.phase == "cleared" end), "Alex reached")
 
 -- 5) Falling through the gap is fatal; dying costs a life and restarts.
 s = fresh(2)
-s.steve.x, s.steve.feet = 11, 9
+s.steve.x, s.steve.feet = 15, 9
 tower.input(s, "right")
 run(s, 40, function() return s.phase ~= "playing" end)
 assert(s.phase == "dying" and s.cause == "Fell too far")
 run(s, 40, function() return s.phase == "ready" end)
-assert(s.lives == 2 and s.steve.x == 10 and s.steve.feet == 17, "Restart at the bottom")
+assert(s.lives == 2 and s.steve.x == 4 and s.steve.feet == 17, "Restart at the bottom")
 
 -- 6) Barrels: collision, jumping over one, ladders and the cauldron.
 s = fresh(2)
@@ -136,6 +151,7 @@ assert(s.phase == "dying" and s.cause == "Hit by a barrel")
 
 s = fresh(2)
 p = s.steve
+p.x = 12
 s.barrels = {{x=p.x + 4, row=16, dx=-1, state="roll"}}
 tower.input(s, "jump")
 run(s, 12)
@@ -176,15 +192,16 @@ for seed = 1, 30 do
 end
 assert(seenLadder.full and seenLadder.broken, "Barrels use full and broken ladders")
 
--- 7) The diamond sword smashes barrels but blocks ladders and jumps.
+-- 7) The diamond sword smashes barrels and still lets Steve jump, but not climb.
 s = fresh(1)
 local sword = s.swords[1]
 s.steve.x, s.steve.feet = sword.x, sword.y + 2
 tower.step(s)
 assert(s.steve.sword and #s.swords == 1, "Picking up the sword")
 tower.input(s, "jump")
-assert(s.steve.jump == 0, "No jumping with the sword")
-s.steve.x = 19
+assert(s.steve.jump > 0, "Jumping with the sword")
+run(s, 20, function() return s.steve.jump == 0 and s.steve.fall == 0 and s.steve.feet == 11 end)
+s.steve.x = 4
 tower.input(s, "up")
 assert(not s.steve.onLadder, "No climbing with the sword")
 s.barrels = {{x=s.steve.x - 3, row=s.steve.feet - 1, dx=1, state="roll"}}
@@ -204,6 +221,20 @@ tower.input(s, "releaseX"); assert(s.steve.walk == 0)
 tower.input(s, "pause"); assert(s.phase == "paused" and not tower.delay(s))
 tower.input(s, "releaseX"); assert(s.phase == "paused", "Releasing a key does not unpause")
 tower.input(s, "jump"); assert(s.phase == "playing")
+
+-- Touch: a long press walks only while held, a tap keeps walking.
+s = fresh(1)
+tower.input(s, "right")
+assert(tower.release(s, "right", 0.1) == nil, "A tap latches")
+local let = tower.release(s, "right", 0.8)
+tower.input(s, let); assert(s.steve.walk == 0, "Letting go of a held button stops")
+assert(tower.release(s, "jump", 1) == nil)
+-- Releasing the climb key at the bottom of a ladder lets go of it.
+s.steve.x, s.steve.feet = 21, 16
+tower.input(s, "holdUp"); assert(s.steve.onLadder)
+tower.input(s, "releaseUp"); tower.step(s)
+assert(not s.steve.onLadder, "Steve lets go at the ladder end")
+tower.input(s, "right"); assert(s.steve.walk == 1)
 
 -- 9) Out of time, then game over records the best score.
 s = fresh(1)
