@@ -1,5 +1,5 @@
 -- Game states rendered by scripts/arcade_preview.lua.
-local scenarios = {minesweeper={}, naga={}, tower={}}
+local scenarios = {minesweeper={}, naga={}, tower={}, flappy={}}
 function scenarios.minesweeper.lost(game, s)
     game.input(s, 20)
     for i = 1, 64 do if s.open[i] == nil and not s.mines[i] and i % 5 == 0 then game.input(s, i, true) end end
@@ -64,5 +64,38 @@ function scenarios.tower.cleared(game, s)
     s.steve.x, s.steve.feet, s.steve.onLadder = 11, 4, {top=3, bottom=7, x=11}
     s.steve.climb = -1
     for _ = 1, 3 do game.step(s) end
+end
+function scenarios.flappy.ready(game, s, frame)
+    game.draw(s, frame)
+    for _ = 1, 9 do game.step(s) end
+end
+-- Fly a few pillars on autopilot: flap just before the chicken reaches
+-- the bottom of the next gap.
+local function autopilot(game, s, ticks)
+    game.input(s, "flap")
+    for _ = 1, ticks do
+        local floor = s.air - 4
+        for _, p in ipairs(s.pillars) do
+            if p.x + 9 >= s.cx then floor = 3 * (p.top + p.gap) - 1; break end
+        end
+        if s.y + 8 + s.vy >= floor and s.vy > -1 then game.input(s, "flap") end
+        game.step(s)
+        if s.phase ~= "playing" then break end
+    end
+end
+function scenarios.flappy.playing(game, s, frame)
+    game.draw(s, frame)
+    autopilot(game, s, 140)
+end
+function scenarios.flappy.over(game, s, frame)
+    game.draw(s, frame)
+    autopilot(game, s, 130)
+    s.best = 23
+    game.input(s, "flap")
+    for _ = 1, 4 do game.step(s) end
+    s.vy = 0
+    s.y = s.y - 6
+    s.phase = "dying"
+    for _ = 1, 60 do game.step(s) end
 end
 return scenarios
