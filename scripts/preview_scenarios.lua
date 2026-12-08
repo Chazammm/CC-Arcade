@@ -56,7 +56,7 @@ function scenarios.tower.stage2(game, s)
         game.step(s)
         if s.phase ~= "playing" then s.phase = "playing" end
     end
-    s.steve.x, s.steve.feet, s.steve.onLadder, s.steve.fall, s.steve.jump = 20, 11, {top=9, bottom=13, x=20}, 0, 0
+    s.steve.x, s.steve.feet, s.steve.onLadder, s.steve.fall, s.steve.jump = 2, 11, {top=9, bottom=13, x=2}, 0, 0
     s.steve.sword = nil
 end
 function scenarios.tower.cleared(game, s)

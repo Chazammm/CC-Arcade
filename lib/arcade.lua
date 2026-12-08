@@ -87,7 +87,7 @@ end
 
 local function run(screen, game, customPalette)
     local state = game.new(customPalette)
-    local frame, timer, timerStart, swipeX, swipeY
+    local frame, timer, timerStart, swipeX, swipeY, pressed, pressedAt
     local dirty = true
     local function cancelTimer()
         if timer then os.cancelTimer(timer); timer = nil end
@@ -131,6 +131,12 @@ local function run(screen, game, customPalette)
                 action = nil
             end
             if a == 2 and (type(action) ~= "number" or not game.rightClick) then action = nil end
+            pressed, pressedAt = a == 1 and action or nil, os.clock()
+        elseif event == "mouse_up" and a == 1 and not swipeX and pressed and game.release then
+            -- Optional hold-to-move: the game learns which button was let go
+            -- and how long it was held.
+            action = game.release(state, pressed, os.clock() - pressedAt)
+            pressed = nil
         elseif (event == "mouse_drag" or event == "mouse_up") and a == 1 and swipeX then
             action = game.swipe(b-swipeX, c-swipeY)
             if action or event == "mouse_up" then swipeX, swipeY = nil, nil end
