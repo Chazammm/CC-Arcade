@@ -41,7 +41,7 @@ local function scan(path)
     end
 end
 for _,entry in ipairs({"startup.lua","main.lua","src/console.lua",
-    "games/minesweeper.lua","games/naga.lua"}) do scan(entry) end
+    "games/minesweeper.lua","games/naga.lua","games/tower.lua"}) do scan(entry) end
 
 -- 2) Run the installer against a fake filesystem.
 local function runInstaller(isPocket,stored)

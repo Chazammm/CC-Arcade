@@ -1,6 +1,6 @@
 # CC-Arcade
 
-CC-Arcade turns an Advanced Noisy Pocket Computer into a touchscreen game console. On boot, tap **CC-Royale**, **Minesweeper** or **Naga Snake**. The two-monitor arena computer starts CC-Royale directly.
+CC-Arcade turns an Advanced Noisy Pocket Computer into a touchscreen game console. On boot, tap **CC-Royale**, **Minesweeper**, **Naga Snake** or **Barrel Tower**. The two-monitor arena computer starts CC-Royale directly.
 
 ![CC-Arcade menu, block Minesweeper and Naga Snake on the 26×20 Pocket terminal](docs/arcade-preview.png)
 
@@ -18,12 +18,15 @@ main
 | **CC-Royale** | Choose eight cards and tap **Play VS BOT**. A purple `[EVO]` identifies cards with an Evolution. **Evo** equips one from your deck. Tap a hand card, then its destination. **Menu** leaves the match. The rear speaker plays sound effects and streamed music. |
 | **Minesweeper** | Clear the 54 safe blocks in an 8×8 field containing ten TNT blocks. Tap **Dig mode** to switch to flags. Right-click also toggles a flag. The first dig opens a safe area. In Dig mode, tap an open number when its flag count matches to uncover the remaining neighbours. The field is made of Minecraft grass blocks (two shades of grass, overhang and dirt), flags are redstone torches, and every TNT block has the striped red cap, the white **TNT** band and the red base. |
 | **Naga Snake** | Guide the Twilight Forest Naga through a mossy stone-brick courtyard (12×15 cells on the Pocket) to eat Minecraft apples. Swipe on the field, tap a bottom arrow, or use the arrow keys / WASD. Space pauses and restarts. Each apple adds a segment and speeds the Naga up. Walls and your own body end the round; turning back into your neck is ignored. Your best score is kept in `/.naga_best`, and the Pocket speaker plays eating and hit sounds. |
+| **Barrel Tower** | Climb an iron scaffold as Steve to reach Alex, while a Mutant Zombie hurls oak barrels and TNT down the girders. **<** / **>** walk (tap again to stop), **^** / **v** climb a ladder (up to two columns away), **Jump** leaps over barrels and two-wide gaps. Keyboard: arrows or WASD (hold to move), Space jumps, Enter pauses. Barrels roll down the sloped girders, drop off the ends and sometimes take a ladder down, more often when you are below them; broken ladders are only usable by barrels. Jumping a barrel scores 100. A diamond sword smashes barrels for 300, 500 or 800 points and magma cubes for 500 for ten seconds, but blocks climbing and jumping. TNT barrels that reach the lava cauldron release magma cubes that roam the girders. Falls of three rows or more, barrels, magma and an empty bonus timer cost a life (three lives, one extra at 10,000). Reaching Alex banks the remaining bonus. Two original stages, *Iron Ramps* and *Broken Bridges*, loop and speed up. The best score is kept in `/.tower_best`. |
 
 Each Naga cell is two terminal characters (4×3 Pocket pixels), so every sprite is drawn pixel-exact: the head shows the red eyes and white fangs, the segments alternate light and dark scale plates like the Twilight Forest model. [Pocket view](docs/naga-pocket.png) · [Twilight Forest head reference](https://github.com/TeamTwilight/twilightforest/blob/1.21.1/src/main/resources/assets/twilightforest/textures/entity/nagahead.png) · [Segment reference](https://github.com/TeamTwilight/twilightforest/blob/1.21.1/src/main/resources/assets/twilightforest/textures/entity/nagasegment.png)
 
+Barrel Tower draws one level cell per terminal character (2×3 Pocket pixels). Steve, Alex, barrels and girders are cell-aligned and every glyph holds at most two inks, so the art shows exactly as drawn. The genre and mechanics follow classic barrel-platformer arcade games; the stages, characters, art and sounds are original Minecraft-themed work. [Pocket view](docs/tower-pocket.png)
+
 Previews of the Pocket screen are rendered on the host with `lua5.4 scripts/arcade_preview.lua <game> <scenario> out.txt` and `python3 scripts/arcade_preview.py out.txt out.png` (scenarios in `scripts/preview_scenarios.lua`).
 
-Tap **Menu** or press **Q** to return to the launcher. **Exit to shell** closes it. The Pocket layout supports 22×14 and larger. Both new games use original Lua rules and original pixel art.
+Tap **Menu** or press **Q** to return to the launcher. **Exit to shell** closes it. The Pocket layout supports 22×14 and larger. The arcade games use original Lua rules and original pixel art.
 
 For the verified ATM10 8.6 package versions, reusable Lua library and notes on writing the next game, see the [ComputerCraft game development guide](docs/ARCADE_DEVELOPMENT.md).
 

@@ -26,6 +26,11 @@ local games = {
         icon = {"cd55dc","dd5ddd","ee55ee","eeffee","00ff00","d0dd0d"},
         play = function(screen) arcade.run(screen, require("games.naga")) end,
     },
+    {
+        title = "Barrel Tower", colour = colors.purple,
+        icon = {"dddddd","dfddfd","dddddd","d0000d","dddddd","dddddd"},
+        play = function(screen) arcade.run(screen, require("games.tower")) end,
+    },
 }
 
 function console.run()
@@ -36,7 +41,7 @@ function console.run()
     local lastError
     function menu.draw(_, f)
         ui.centered(f, 1, "CC-ARCADE", colors.cyan)
-        local y = math.max(3, math.floor((f.height - 9) / 2))
+        local y = math.max(3, math.floor((f.height - 3 * #games + 3) / 2))
         for i, entry in ipairs(games) do
             local row = y + 3 * (i - 1)
             arcade.button(f, 2, row, f.width - 2, 2, i, "", entry.colour)
@@ -44,10 +49,12 @@ function console.run()
             arcade.text(f, 8, row + 1, entry.title, colors.white, entry.colour)
         end
         if lastError then
-            -- Show the cause: two rows fit above the exit button on 22x14.
+            -- Show the cause in two rows above the exit button. When the game
+            -- list reaches down there, one row fits between title and list.
             local lines = ui.wrapWords(lastError, f.width)
-            for i = 1, math.min(2, #lines) do
-                ui.centered(f, f.height - 3 + i, lines[i]:sub(1, f.width), colors.yellow)
+            local compact = y + 3 * #games - 1 > f.height - 3
+            for i = 1, math.min(compact and 1 or 2, #lines) do
+                ui.centered(f, compact and 2 or f.height - 3 + i, lines[i]:sub(1, f.width), colors.yellow)
             end
         end
         arcade.button(f, 2, f.height, f.width - 2, 1, "back", "Exit to shell", colors.gray)
