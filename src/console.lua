@@ -31,6 +31,11 @@ local games = {
         icon = {"dddddd","dfddfd","dddddd","d0000d","dddddd","dddddd"},
         play = function(screen) arcade.run(screen, require("games.tower")) end,
     },
+    {
+        title = "Flappy Chicken", colour = colors.cyan,
+        icon = {"333000","00000f","000000","000011","3300ee","3311ee"},
+        play = function(screen) arcade.run(screen, require("games.flappy")) end,
+    },
 }
 
 function console.run()
@@ -41,9 +46,13 @@ function console.run()
     local lastError
     function menu.draw(_, f)
         ui.centered(f, 1, "CC-ARCADE", colors.cyan)
-        local y = math.max(3, math.floor((f.height - 3 * #games + 3) / 2))
+        -- Centre the list between the title and the two error rows; on a
+        -- short screen the entries close up to two rows apart.
+        local step = 3 * #games - 1 <= f.height - 4 and 3 or 2
+        local listHeight = step * #games - (step == 3 and 1 or 0)
+        local y = math.max(3, 3 + math.floor((f.height - 5 - listHeight) / 2))
         for i, entry in ipairs(games) do
-            local row = y + 3 * (i - 1)
+            local row = y + step * (i - 1)
             arcade.button(f, 2, row, f.width - 2, 2, i, "", entry.colour)
             arcade.tile(f, 3, row, 3, 2, entry.icon)
             arcade.text(f, 8, row + 1, entry.title, colors.white, entry.colour)
@@ -52,7 +61,7 @@ function console.run()
             -- Show the cause in two rows above the exit button. When the game
             -- list reaches down there, one row fits between title and list.
             local lines = ui.wrapWords(lastError, f.width)
-            local compact = y + 3 * #games - 1 > f.height - 3
+            local compact = y + listHeight - 1 > f.height - 3
             for i = 1, math.min(compact and 1 or 2, #lines) do
                 ui.centered(f, compact and 2 or f.height - 3 + i, lines[i]:sub(1, f.width), colors.yellow)
             end

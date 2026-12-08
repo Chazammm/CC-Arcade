@@ -12,6 +12,7 @@ local files = {
   "games/minesweeper.lua",
   "games/naga.lua",
   "games/tower.lua",
+  "games/flappy.lua",
   "admin.lua",
   "config.lua",
   "src/util.lua",
