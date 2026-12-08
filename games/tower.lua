@@ -42,20 +42,20 @@ local stages = {
             "..........HH..............",
             "..........HH..............",
             "..........HH.=============",
-            "..===========...HH..hh....",
-            "....HH..........HH..hh....",
-            "....HH..........HH..hh....",
-            "....HH..........HH..hh....",
-            "============....HH..hh....",
-            "........HH..============..",
-            "........HH....hh..HH......",
-            "........HH....hh..HH......",
-            "........HH....hh..HH......",
-            "........HH...=============",
+            "..===========.hh...hh.....",
+            "...HH.........hh...hh.....",
+            "...HH.........hh...hh.....",
+            "...HH.........hh...hh.....",
+            "============..hh...hh.....",
+            ".........hh.============..",
+            ".........hh.........HH....",
+            ".........hh.........HH....",
+            ".........hh.........HH....",
+            ".........hh..=============",
             "=============.............",
         },
-        goal = 3, alex = {8, 3}, zombie = {22, 6}, start = {6, 17},
-        cauldron = {1, 17}, swords = {{22, 14}, {2, 9}},
+        goal = 3, alex = {8, 3}, zombie = {22, 6}, start = {3, 17},
+        cauldron = {1, 17}, swords = {{1, 9}, {17, 4}},
     },
     {
         name = "Broken Bridges",
@@ -65,21 +65,21 @@ local stages = {
             "========..................",
             "......HH..................",
             "..========================",
-            "..hh...........HH.....hh..",
-            "..hh...........HH.....hh..",
-            "..hh...........HH.....hh..",
-            "============..==========..",
-            "...HH.....hh.......HH.....",
-            "...HH.....hh.......HH.....",
-            "...HH.....hh.......HH.....",
-            "..===============..=======",
-            ".....HH......hh......HH...",
-            ".....HH......hh......HH...",
-            ".....HH......hh......HH...",
+            "..hh.....hh.......HH......",
+            "..hh.....hh.......HH......",
+            "..hh.....hh.......HH......",
+            "================..========",
+            ".HH.........hh......hh....",
+            ".HH.........hh......hh....",
+            ".HH.........hh......hh....",
+            "=======..=================",
+            "...hh.........hh......HH..",
+            "...hh.........hh......HH..",
+            "...hh.........hh......HH..",
             "==========================",
         },
-        goal = 3, alex = {2, 3}, zombie = {22, 5}, start = {10, 17},
-        cauldron = {1, 17}, swords = {{18, 15}, {1, 7}},
+        goal = 3, alex = {2, 3}, zombie = {22, 5}, start = {4, 17},
+        cauldron = {1, 17}, swords = {{25, 15}, {25, 11}},
     },
 }
 game.stages = stages
@@ -274,13 +274,13 @@ local function startClimb(s, direction)
     if p.jump > 0 or p.fall > 0 or not supported(s, p.x, p.feet) then return false end
     local ladder = ladderAt(s, p.x, p.feet, direction < 0 and "bottom" or "top")
     if not ladder then return false end
-    p.x, p.onLadder, p.climb, p.walk = ladder.x, ladder, direction, 0
+    p.onLadder, p.climb, p.walk = ladder, direction, 0
     return true
 end
 
 local function jump(s)
     local p = s.steve
-    if p.onLadder or p.sword or p.jump > 0 or p.fall > 0 or not supported(s, p.x, p.feet) then return end
+    if p.onLadder or p.jump > 0 or p.fall > 0 or not supported(s, p.x, p.feet) then return end
     if blocked(s, p.x, p.feet - 3, p.feet - 3) then return end
     p.feet, p.jump, p.jumpDir, p.jumpId = p.feet - 1, 12, p.walk, (p.jumpId or 0) + 1
     sound("entity.rabbit.jump", 0.8, 1)
@@ -312,6 +312,14 @@ local function release(s, axis, direction)
     else
         p[field] = 0
     end
+end
+
+-- Holding a touch button walks or climbs until it is let go; a short tap
+-- keeps the move going until the next tap.
+function game.release(s, action, held)
+    if held < 0.3 then return end
+    if action == "left" or action == "right" then return "release" .. (action == "left" and "Left" or "Right") end
+    if action == "up" or action == "down" then return "release" .. (action == "up" and "Up" or "Down") end
 end
 
 function game.input(s, action)
@@ -358,7 +366,19 @@ local function moveSteve(s)
         p.sword = p.sword - 1
         if p.sword <= 0 then p.sword = nil end
     end
+    if p.onLadder and p.climb == 0 and p.x == p.onLadder.x
+            and (p.feet == p.onLadder.bottom or p.feet == p.onLadder.top) then
+        p.onLadder = nil -- Let go at either end of the ladder.
+    end
     if p.onLadder then
+        -- Step sideways onto a nearby ladder at walking pace before climbing.
+        if p.x ~= p.onLadder.x then
+            if s.clock % 2 == 0 then
+                p.dir = p.onLadder.x > p.x and 1 or -1
+                p.x, p.frame = p.x + p.dir, not p.frame
+            end
+            return
+        end
         if p.climb ~= 0 and s.clock % 3 == 0 then
             p.feet = p.feet + p.climb
             p.frame = not p.frame
@@ -372,7 +392,7 @@ local function moveSteve(s)
     end
     if p.jump > 0 then
         p.jump = p.jump - 1
-        if p.jumpDir ~= 0 and p.jump % 3 == 0 and not blocked(s, p.x + p.jumpDir, p.feet - 2, p.feet - 1) then
+        if p.jumpDir ~= 0 and p.jump % 2 == 0 and not blocked(s, p.x + p.jumpDir, p.feet - 2, p.feet - 1) then
             p.x = p.x + p.jumpDir
         end
         return
@@ -685,9 +705,9 @@ local function paint(s, f, L, box)
     local hidden = s.phase == "dying" and s.timer % 4 < 2
     if not hidden then
         local sprite = p.dir < 0 and left.steve or art.steve
-        if p.onLadder then sprite = p.frame and art.climbB or art.climbA end
+        if p.onLadder and p.x == p.onLadder.x then sprite = p.frame and art.climbB or art.climbA end
         stamp(s, view, p.x, p.feet - 2, sprite)
-        if p.sword and not p.onLadder then
+        if p.sword and not (p.onLadder and p.x == p.onLadder.x) then
             if s.clock % 8 < 4 then
                 stamp(s, view, p.x + (p.dir > 0 and 1 or 0), p.feet - 3, art.bladeUp)
             else
