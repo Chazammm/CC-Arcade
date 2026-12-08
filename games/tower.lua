@@ -269,7 +269,6 @@ game.keysUp = {
 
 local function startClimb(s, direction)
     local p = s.steve
-    if p.sword then return false end
     if p.onLadder then p.climb = direction; return true end
     if p.jump > 0 or p.fall > 0 or not supported(s, p.x, p.feet) then return false end
     local ladder = ladderAt(s, p.x, p.feet, direction < 0 and "bottom" or "top")
@@ -707,7 +706,10 @@ local function paint(s, f, L, box)
         local sprite = p.dir < 0 and left.steve or art.steve
         if p.onLadder and p.x == p.onLadder.x then sprite = p.frame and art.climbB or art.climbA end
         stamp(s, view, p.x, p.feet - 2, sprite)
-        if p.sword and not (p.onLadder and p.x == p.onLadder.x) then
+        if p.sword and p.onLadder and p.x == p.onLadder.x then
+            -- On a ladder Steve keeps swinging over his head, left and right.
+            stamp(s, view, p.x + (s.clock % 8 < 4 and 0 or 1), p.feet - 3, art.bladeUp)
+        elseif p.sword then
             if s.clock % 8 < 4 then
                 stamp(s, view, p.x + (p.dir > 0 and 1 or 0), p.feet - 3, art.bladeUp)
             else
