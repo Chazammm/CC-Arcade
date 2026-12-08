@@ -217,6 +217,40 @@ assert(tower.new().best == 4200, "Best score loads")
 tower.input(s, "right"); assert(s.phase == "over", "Buttons wait for New after game over")
 tower.input(s, "new"); assert(s.phase == "ready" and s.score == 0 and s.lives == 3)
 
+-- 9b) Walking into the Mutant Zombie costs a life.
+s = fresh(1)
+s.steve.x, s.steve.feet = 18, 6
+tower.input(s, "right")
+run(s, 20, function() return s.phase ~= "playing" end)
+assert(s.phase == "dying" and s.cause == "Caught by the zombie", "Touching the zombie is fatal")
+
+-- 9c) Keyboard rollover: releasing one arrow while the other is still held
+-- turns Steve around instead of stopping him.
+s = fresh(1)
+tower.input(s, "holdRight"); tower.input(s, "holdLeft")
+assert(s.steve.walk == -1)
+tower.input(s, "releaseRight"); assert(s.steve.walk == -1, "Releasing the other arrow keeps walking")
+tower.input(s, "holdRight"); tower.input(s, "releaseRight")
+assert(s.steve.walk == -1 and s.steve.dir == -1, "Left is still held, Steve turns back")
+tower.input(s, "releaseLeft"); assert(s.steve.walk == 0, "All arrows released")
+tower.input(s, "pause"); tower.input(s, "holdLeft"); tower.input(s, "pause")
+tower.input(s, "releaseLeft"); tower.input(s, "pause")
+tower.input(s, "holdRight"); tower.input(s, "releaseRight")
+assert(s.steve.walk == 0, "A key released while paused is not remembered as held")
+
+-- 9d) A full disk does not crash the game over screen.
+local realOpen = fs.open
+fs.open = function(path, mode)
+    if mode == "w" then return {write=function() error("Out of space", 0) end, close=function() end} end
+    return realOpen(path, mode)
+end
+s = fresh(1)
+s.lives, s.score, s.best = 1, 99999, 0
+s.phase, s.timer = "dying", 1
+tower.step(s)
+fs.open = realOpen
+assert(s.phase == "over" and s.newBest, "Game over without a writable disk")
+
 -- 10) Drawing: the HUD and controls fit, and every glyph on the canvas holds
 -- at most two inks in busy scenes on both Pocket sizes.
 local function checkCanvas(frame)

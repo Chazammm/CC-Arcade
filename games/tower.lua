@@ -130,10 +130,13 @@ local function loadBest()
     return best
 end
 
+-- A full Pocket disk must not crash the game over screen.
 local function saveBest(best)
     if not fs then return end
-    local file = fs.open(BEST_FILE, "w")
-    if file then file.write(tostring(best)); file.close() end
+    pcall(function()
+        local file = fs.open(BEST_FILE, "w")
+        if file then file.write(tostring(best)); file.close() end
+    end)
 end
 
 local speaker
@@ -223,6 +226,7 @@ end
 local function reset(s)
     s.score, s.lives, s.loop, s.stageIndex = 0, 3, 1, 1
     s.phase, s.newBest, s.extraLife = "ready", false, false
+    s.held = {}
     loadStage(s)
     return s
 end
@@ -259,8 +263,8 @@ game.keys = {
     [keys.space]="jump", [keys.enter or -5]="pause", [keys.p or -6]="pause",
 }
 game.keysUp = {
-    [keys.left]="releaseX", [keys.right]="releaseX", [keys.up]="releaseY", [keys.down]="releaseY",
-    [keys.a or -1]="releaseX", [keys.d or -2]="releaseX", [keys.w or -3]="releaseY", [keys.s or -4]="releaseY",
+    [keys.left]="releaseLeft", [keys.right]="releaseRight", [keys.up]="releaseUp", [keys.down]="releaseDown",
+    [keys.a or -1]="releaseLeft", [keys.d or -2]="releaseRight", [keys.w or -3]="releaseUp", [keys.s or -4]="releaseDown",
 }
 
 local function startClimb(s, direction)
@@ -284,6 +288,31 @@ end
 
 local moves = {left=-1, right=1, holdLeft=-1, holdRight=1}
 local climbs = {up=-1, down=1, holdUp=-1, holdDown=1}
+local releases = {releaseLeft={"x", -1}, releaseRight={"x", 1}, releaseUp={"y", -1}, releaseDown={"y", 1},
+    releaseX={"x"}, releaseY={"y"}}
+local heldKey = {holdLeft="x-1", holdRight="x1", holdUp="y-1", holdDown="y1"}
+
+local function forget(s, axis, direction)
+    if direction then s.held[axis .. direction] = nil
+    else s.held[axis .. "-1"], s.held[axis .. "1"] = nil, nil end
+end
+
+-- Releasing one key while the opposite one is still held turns around
+-- instead of stopping, so quick left-right changes on a keyboard work.
+
+local function release(s, axis, direction)
+    local p = s.steve
+    local field = axis == "x" and "walk" or "climb"
+    forget(s, axis, direction)
+    if direction and p[field] ~= direction then return end
+    local other = direction and -direction
+    if other and s.held[axis .. other] and (axis == "x" and not p.onLadder or axis == "y" and p.onLadder) then
+        p[field] = other
+        if axis == "x" then p.dir = other end
+    else
+        p[field] = 0
+    end
+end
 
 function game.input(s, action)
     if action == "new" then reset(s); return end
@@ -293,11 +322,13 @@ function game.input(s, action)
         elseif s.phase == "over" then reset(s) end
         return
     end
+    if heldKey[action] then s.held[heldKey[action]] = true end
     if s.phase == "over" then return nil, false end
-    if s.phase == "ready" or s.phase == "paused" then
-        if action == "releaseX" or action == "releaseY" then return nil, false end
-        s.phase = "playing"
+    if releases[action] and s.phase ~= "playing" then
+        forget(s, releases[action][1], releases[action][2])
+        return nil, false
     end
+    if s.phase == "ready" or s.phase == "paused" then s.phase = "playing" end
     if s.phase ~= "playing" then return nil, false end
     local p = s.steve
     if moves[action] then
@@ -311,8 +342,7 @@ function game.input(s, action)
         if p.onLadder and p.climb == direction and not action:find("hold") then p.climb = 0
         elseif not startClimb(s, direction) and not action:find("hold") then p.walk = 0 end
     elseif action == "jump" then jump(s)
-    elseif action == "releaseX" then p.walk = 0
-    elseif action == "releaseY" then p.climb = 0
+    elseif releases[action] then release(s, releases[action][1], releases[action][2])
     end
 end
 
@@ -482,6 +512,11 @@ end
 local function hitChecks(s)
     local p = s.steve
     local top, bottom = p.feet - 2, p.feet - 1
+    -- The Mutant Zombie fills four columns and four rows above its girder.
+    local z = s.stage.zombie
+    if p.x <= z[1] + 3 and z[1] <= p.x + 1 and top <= z[2] - 1 and z[2] - 4 <= bottom then
+        return die(s, "Caught by the zombie")
+    end
     for i = #s.swords, 1, -1 do
         local sword = s.swords[i]
         if not p.onLadder and overlaps(p.x, top, bottom, sword.x, sword.y, sword.y) then
