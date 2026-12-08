@@ -1,5 +1,5 @@
 -- Game states rendered by scripts/arcade_preview.lua.
-local scenarios = {minesweeper={}, naga={}}
+local scenarios = {minesweeper={}, naga={}, tower={}}
 function scenarios.minesweeper.lost(game, s)
     game.input(s, 20)
     for i = 1, 64 do if s.open[i] == nil and not s.mines[i] and i % 5 == 0 then game.input(s, i, true) end end
@@ -33,5 +33,36 @@ end
 function scenarios.naga.lost(game, s, frame)
     scenarios.naga.playing(game, s, frame)
     s.phase, s.newBest = "lost", true
+end
+function scenarios.tower.ready(game, s, frame) game.draw(s, frame) end
+function scenarios.tower.playing(game, s)
+    game.input(s, "pause")
+    math.randomseed(3)
+    for _ = 1, 260 do
+        game.step(s)
+        if s.phase ~= "playing" then s.phase = "playing" end
+    end
+    s.steve.x, s.steve.feet, s.steve.dir, s.steve.fall, s.steve.jump = 15, 12, 1, 0, 0
+    s.steve.onLadder, s.steve.walk = nil, 0
+    s.steve.sword = 100
+    s.cubes = {{x=8, row=16, dx=1}}
+    s.heldBarrel = true
+end
+function scenarios.tower.stage2(game, s)
+    game.startStage(s, 2)
+    s.phase = "playing"
+    math.randomseed(5)
+    for _ = 1, 400 do
+        game.step(s)
+        if s.phase ~= "playing" then s.phase = "playing" end
+    end
+    s.steve.x, s.steve.feet, s.steve.onLadder, s.steve.fall, s.steve.jump = 20, 11, {top=9, bottom=13, x=20}, 0, 0
+    s.steve.sword = nil
+end
+function scenarios.tower.cleared(game, s)
+    game.input(s, "pause")
+    s.steve.x, s.steve.feet, s.steve.onLadder = 11, 4, {top=3, bottom=7, x=11}
+    s.steve.climb = -1
+    for _ = 1, 3 do game.step(s) end
 end
 return scenarios

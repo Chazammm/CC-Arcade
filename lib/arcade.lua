@@ -121,6 +121,8 @@ local function run(screen, game, customPalette)
         elseif event == "key" then
             if a == keys.q or a == keys.backspace then action = "back"
             elseif frame.ready and game.keys then action = game.keys[a] end
+        elseif event == "key_up" and frame.ready and game.keysUp then
+            action = game.keysUp[a]
         elseif event == "mouse_click" and (a == 1 or a == 2) then
             action = hit(frame, b, c)
             swipeX, swipeY = nil, nil

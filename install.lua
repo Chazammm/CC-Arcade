@@ -11,6 +11,7 @@ local files = {
   "lib/arcade.lua",
   "games/minesweeper.lua",
   "games/naga.lua",
+  "games/tower.lua",
   "admin.lua",
   "config.lua",
   "src/util.lua",
@@ -83,7 +84,7 @@ local VERSION_FILE = ".cc_royale_version"
 local RETIRED_MANAGED_FILES = {}
 
 -- Pocket profile: a pocket computer only runs the arcade launcher, CC-Royale
--- vs Bot (src.pocket_render), Minesweeper and Naga. These desktop-only files
+-- vs Bot (src.pocket_render), Minesweeper, Naga and Barrel Tower. These desktop-only files
 -- (developer/benchmark/report tools, the admin sandbox and the monitor
 -- renderer) are never loaded there, so they are not downloaded on a pocket.
 -- That frees roughly a third of the 1 MB pocket disk. Arena computers keep
